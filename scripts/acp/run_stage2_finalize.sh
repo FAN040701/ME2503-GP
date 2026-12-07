@@ -43,10 +43,14 @@ else
 fi
 
 echo ">>> [3/4] Unified Ext-0 Paired Bootstrap Sufficiency Audit (all runs vs P_512 & P_all)"
-"${PY}" -m me2503_gp.ext.eval_stats \
-  --extra-metrics "${AOSS_OUT}/ext_runs/ext_test_metrics.json" \
-  --extra-preds "${AOSS_OUT}/ext_runs/ext_test_predictions.npz" \
-  --output-dir "${AOSS_OUT}/ext0_unified"
+if [[ -f "${AOSS_OUT}/ext0_unified/ext0_stats.json" && "${FORCE_EXT0:-0}" != "1" ]]; then
+  echo "Skipping Ext-0 (already complete at ${AOSS_OUT}/ext0_unified/ext0_stats.json)"
+else
+  "${PY}" -m me2503_gp.ext.eval_stats \
+    --extra-metrics "${AOSS_OUT}/ext_runs/ext_test_metrics.json" \
+    --extra-preds "${AOSS_OUT}/ext_runs/ext_test_predictions.npz" \
+    --output-dir "${AOSS_OUT}/ext0_unified"
+fi
 
 echo ">>> [4/4] Render all publication-quality figures (PDF + PNG)"
 "${PY}" -m me2503_gp.ext.make_report_figs \

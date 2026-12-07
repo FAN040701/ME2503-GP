@@ -85,14 +85,14 @@ def plot_fig1_ladder_and_density(base: dict, ext: dict, fig_dir: Path) -> None:
     size_svm = classical["records"][0]["macro_accuracy"] * 100.0 if classical else None
 
     ladder_specs = []
-    if size_svm is not None:
-        ladder_specs.append(("1D Size SVM", size_svm, 0.0, "#B0BAC5"))
-    if ("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 64) in ext:
-        m, s = ext[("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 64)]
-        ladder_specs.append(("2D Silhouette\n($U_{64}^{\\mathrm{norm}}$)", m, s, GRAY))
     if ("xyz_local", "u_ang", "uv_2dfps", "u_rot2d_noise", 64) in ext:
         m, s = ext[("xyz_local", "u_ang", "uv_2dfps", "u_rot2d_noise", 64)]
         ladder_specs.append(("2D Rays\n($U_{64}^{\\mathrm{ang}}$)", m, s, "#72899C"))
+    if size_svm is not None:
+        ladder_specs.append(("1D Size\nSVM", size_svm, 0.0, "#B0BAC5"))
+    if ("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 64) in ext:
+        m, s = ext[("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 64)]
+        ladder_specs.append(("2D Silhouette\n($U_{64}^{\\mathrm{norm}}$)", m, s, GRAY))
     if ("xyz_local", "scale_free_xyz", "cc_fps", "cell_noise", 64) in ext:
         m, s = ext[("xyz_local", "scale_free_xyz", "cc_fps", "cell_noise", 64)]
         ladder_specs.append(("Scale-Free 3D\n($\\hat{P}_{64}$ XYZ)", m, s, AMBER))
@@ -104,10 +104,10 @@ def plot_fig1_ladder_and_density(base: dict, ext: dict, fig_dir: Path) -> None:
         ladder_specs.append(("Metric 3D\n($P_{64}$ XYZ)", m, s, BLUE))
     if ("tri_ppf_local", "cell_noise", 64) in base:
         m, s = base[("tri_ppf_local", "cell_noise", 64)]
-        ladder_specs.append(("Metric 3D+Geo\n(Compact 247K)", m, s, TEAL))
+        ladder_specs.append(("Metric+Geo\n(247K)", m, s, TEAL))
     if ("dgcnn_tri_ppf", "cell_noise", 64) in base:
         m, s = base[("dgcnn_tri_ppf", "cell_noise", 64)]
-        ladder_specs.append(("Metric 3D+Geo\n(DGCNN 1.8M)", m, s, "#005F52"))
+        ladder_specs.append(("Metric+Geo\n(DGCNN 1.8M)", m, s, "#005F52"))
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.2, 5.2), layout="constrained")
     for ax in (ax1, ax2):
@@ -193,17 +193,25 @@ def plot_fig1_ladder_and_density(base: dict, ext: dict, fig_dir: Path) -> None:
         if xs:
             ax2.errorbar(xs, ms, yerr=ss, fmt=fmt, color=col, lw=2.1, capsize=3.5, label=label)
 
-    # Highlight epsilon=2pp band around dense reference if available
-    ref = ext.get(("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)) or ext.get(
-        ("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)
+    # Highlight epsilon=2pp band around highest dense reference (DGCNN XYZ P_512)
+    ref = ext.get(("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)) or ext.get(
+        ("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)
     )
     if ref is not None:
-        ax2.axhspan(ref[0] - 2.0, ref[0], color=TEAL, alpha=0.10, label="Sufficiency band ($P_{512} - 2\\text{ pp}$)")
+        ax2.axhspan(ref[0] - 2.0, ref[0], color=BLUE, alpha=0.10, label="Sufficiency band (DGCNN $P_{512} - 2$ pp)")
         ax2.axhline(ref[0], color=DARK, lw=1.0, ls=":")
 
+    has_2048 = any(
+        ext.get((m, "metric_xyz", "all_valid", "noise", 2048)) is not None
+        for m in ("xyz_local", "tri_ppf_local")
+    )
     ax2.set_xscale("log", base=2)
-    ax2.set_xticks([16, 32, 64, 128, 512, 2048])
-    ax2.set_xticklabels(["16", "32", "64", "128", "512", "All\n(≤2048)"])
+    if has_2048:
+        ax2.set_xticks([16, 32, 64, 128, 512, 2048])
+        ax2.set_xticklabels(["16", "32", "64", "128", "512", "All\n(≤2048)"])
+    else:
+        ax2.set_xticks([16, 32, 64, 128, 512])
+        ax2.set_xticklabels(["16", "32", "64", "128", "512"])
     ax2.set_xlabel("Observed point budget K")
     ax2.set_ylabel("Test macro accuracy (%)")
     ax2.set_title("B  Density Sufficiency Curve Across Budgets", loc="left", pad=10)
@@ -246,7 +254,7 @@ def plot_fig2_cost(cost: dict, fig_dir: Path) -> None:
         ax1.invert_yaxis()
         ax1.set_xlabel("Per-instance representation construction latency $L_{\\mathrm{repr}}$ (ms)")
         ax1.set_title("A  Selector Construction Overhead ($K=64$)", loc="left", pad=10)
-        ax1.legend(loc="lower right", frameon=False, fontsize=8.5)
+        ax1.legend(loc="upper right", frameon=False, fontsize=8.8)
 
     # Panel B: Classifier L_cls batch=1 median (ms)
     mrows = [r for r in cost.get("models_l_cls", []) if (r["model"], r["budget"]) in [
@@ -276,55 +284,55 @@ def plot_fig2_cost(cost: dict, fig_dir: Path) -> None:
 
 def plot_fig3_stress(stress: dict, fig_dir: Path) -> None:
     """Figure 3: Failure boundary stress tests (depth noise, dropout, partial occlusion)."""
-    fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.6), layout="constrained")
+    fig, axes = plt.subplots(1, 3, figsize=(15.0, 5.1), layout="constrained")
     for ax in axes:
         ax.grid(axis="y", color="#E8EDF2", linewidth=0.7)
         ax.set_axisbelow(True)
 
-    # Pick representative groups
-    palette = [TEAL, BLUE, CORAL, AMBER, PURPLE, GRAY]
-    preferred = [
-        ("tri_ppf_local__metric_xyz__cc_fps__k64", "Compact Geo K=64"),
-        ("tri_ppf_local__metric_xyz__cc_fps__noise__k512", "Compact Geo K=512"),
-        ("tri_ppf_large_local__metric_xyz__cc_fps__cell_noise__k128", "Compact Geo K=128 (k_n=24)"),
-        ("dgcnn_xyz__metric_xyz__cc_fps__noise__k512", "DGCNN XYZ K=512"),
-        ("xyz_local__metric_xyz__cc_fps__noise__k512", "Compact XYZ K=512"),
-        ("tri_ppf_local__scale_free_xyz__cc_fps__cell_noise__k64", "Scale-Free Geo K=64"),
-        ("xyz_local__u_norm__uv_2dfps__u_rot2d_noise__k64", "2D U_norm K=64 (Depth-Blind)"),
+    # Distinct style per curve so 2D depth-blind stands out unmistakably
+    styled_preferred = [
+        ("tri_ppf_local__metric_xyz__cc_fps__k64", "Compact Geo K=64", TEAL, "-"),
+        ("tri_ppf_local__metric_xyz__cc_fps__noise__k512", "Compact Geo K=512", BLUE, "-"),
+        ("tri_ppf_large_local__metric_xyz__cc_fps__cell_noise__k128", "Compact Geo K=128 (k_n=24)", CORAL, "-"),
+        ("dgcnn_xyz__metric_xyz__cc_fps__noise__k512", "DGCNN XYZ K=512", AMBER, "-"),
+        ("xyz_local__metric_xyz__cc_fps__noise__k512", "Compact XYZ K=512", PURPLE, "-"),
+        ("tri_ppf_local__scale_free_xyz__cc_fps__cell_noise__k64", "Scale-Free Geo K=64", GRAY, "-"),
+        ("xyz_local__u_norm__uv_2dfps__u_rot2d_noise__k64", "2D U_norm K=64 (Depth-Blind)", "#111111", "--"),
     ]
-    chosen = [(k, lbl) for k, lbl in preferred if k in stress]
+    chosen = [item for item in styled_preferred if item[0] in stress]
     if not chosen:
-        chosen = [(k, k) for k in sorted(stress.keys())[:6]]
+        palette = [TEAL, BLUE, CORAL, AMBER, PURPLE, GRAY, "#111111"]
+        chosen = [(k, k, palette[i % len(palette)], "-") for i, k in enumerate(sorted(stress.keys())[:7])]
 
-    for ci, (gkey, lbl) in enumerate(chosen):
-        col = palette[ci % len(palette)]
+    for gkey, lbl, col, ls in chosen:
         g = stress[gkey]
         # Panel A: Depth Noise (isotropic mm)
         dn = g.get("depth_noise_iso", {})
         if dn:
             xs = sorted(float(x) for x in dn.keys())
             ys = [dn[str(x)]["macro_mean_pct"] for x in xs]
-            axes[0].plot(xs, ys, "o-", color=col, lw=2.0, label=lbl)
+            axes[0].plot(xs, ys, marker="o", linestyle=ls, color=col, lw=2.1, markersize=5, label=lbl)
         # Panel B: Point Dropout
         dp = g.get("point_dropout", {})
         if dp:
             xs = sorted(float(x) for x in dp.keys())
             ys = [dp[str(x)]["macro_mean_pct"] for x in xs]
-            axes[1].plot([x * 100 for x in xs], ys, "s-", color=col, lw=2.0, label=lbl)
+            axes[1].plot([x * 100 for x in xs], ys, marker="s", linestyle=ls, color=col, lw=2.1, markersize=5, label=lbl)
         # Panel C: Partial Occlusion
         po = g.get("partial_occlusion", {})
         if po:
             xs = sorted(float(x) for x in po.keys())
             ys = [po[str(x)]["macro_mean_pct"] for x in xs]
-            axes[2].plot([x * 100 for x in xs], ys, "^-", color=col, lw=2.0, label=lbl)
+            axes[2].plot([x * 100 for x in xs], ys, marker="^", linestyle=ls, color=col, lw=2.1, markersize=5, label=lbl)
 
-    axes[0].set(xlabel="Gaussian sensor noise $\\sigma$ (mm)", ylabel="Test macro accuracy (%)")
+    axes[0].set(xlabel="Gaussian sensor noise $\\sigma$ (mm)", ylabel="Test macro accuracy (%)", ylim=(0, 82))
     axes[0].set_title("A  Depth Corruption Breakdown", loc="left", pad=10)
-    axes[1].set(xlabel="Retained-point dropout (%)", ylabel="Test macro accuracy (%)")
+    axes[1].set(xlabel="Retained-point dropout (%)", ylabel="Test macro accuracy (%)", ylim=(0, 82))
     axes[1].set_title("B  Point Dropout Robustness", loc="left", pad=10)
-    axes[2].set(xlabel="Cutting-plane occlusion removed (%)", ylabel="Test macro accuracy (%)")
+    axes[2].set(xlabel="Cutting-plane occlusion removed (%)", ylabel="Test macro accuracy (%)", ylim=(0, 82))
     axes[2].set_title("C  Controlled Partial Occlusion", loc="left", pad=10)
-    axes[0].legend(loc="lower left", frameon=False, fontsize=8.0)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside upper center", ncol=4, frameon=False, fontsize=8.8)
 
     for suf in ("png", "pdf"):
         fig.savefig(fig_dir / f"fig3_failure_boundaries.{suf}", dpi=220)
@@ -349,10 +357,10 @@ def plot_fig4_per_class(ext0: dict, fig_dir: Path) -> None:
     ax1.bar(x + w / 2, tri_v, width=w, color=TEAL, label="Compact Geometry (K=64)")
     ax1.set_xticks(x)
     ax1.set_xticklabels(objs, rotation=45, ha="right", fontsize=8.2)
-    ax1.set_ylim(0, 105)
+    ax1.set_ylim(0, 112)
     ax1.set_ylabel("Per-class recall (%)")
     ax1.set_title("A  Per-Class Test Recall Across All 30 T-LESS Industrial Parts", loc="left", pad=8)
-    ax1.legend(loc="upper right", frameon=False)
+    ax1.legend(loc="upper left", ncol=2, frameon=False)
     ax1.grid(axis="y", color="#E8EDF2", linewidth=0.7)
 
     cols = [TEAL if g >= 0 else CORAL for g in gains]
@@ -496,7 +504,8 @@ def plot_fig6_selector_and_k128(base: dict, ext: dict, cost: dict | None, fig_di
         dc = [r[3] for r in valid_diag]
         ax2.bar(xd, dm, yerr=ds, color=dc, capsize=3.5, width=0.58)
         for i, (m, s) in enumerate(zip(dm, ds)):
-            ax2.text(i, m + s + 0.35, f"{m:.2f}", ha="center", va="bottom", fontsize=8.8, fontweight="bold")
+            y_txt = max(m + s + 0.35, dm[0] + 0.25) if abs((m + s + 0.35) - dm[0]) < 0.35 else m + s + 0.35
+            ax2.text(i, y_txt, f"{m:.2f}", ha="center", va="bottom", fontsize=8.8, fontweight="bold")
         ax2.axhline(dm[0], color=TEAL, ls=":", lw=1.0, alpha=0.8)
         ax2.set_xticks(xd)
         ax2.set_xticklabels([r[0] for r in valid_diag], fontsize=8.6)
