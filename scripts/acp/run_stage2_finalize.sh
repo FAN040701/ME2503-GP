@@ -36,7 +36,11 @@ echo ">>> [1/4] Aggregating all completed extension runs"
 "${PY}" -m me2503_gp.ext.run_ext_4gpu --aggregate-only --out-dir "${AOSS_OUT}/ext_runs"
 
 echo ">>> [2/4] Ext-5: Full stress tests across bundled + all newly trained extension checkpoints"
-"${PY}" -m me2503_gp.ext.stress_tests --device cuda:0 --out-dir "${AOSS_OUT}/ext5_full"
+if [[ -f "${AOSS_OUT}/ext5_full/ext5_stress_tests.json" && "${FORCE_EXT5:-0}" != "1" ]]; then
+  echo "Skipping Ext-5 (already complete at ${AOSS_OUT}/ext5_full/ext5_stress_tests.json)"
+else
+  "${PY}" -m me2503_gp.ext.stress_tests --device cuda:0 --out-dir "${AOSS_OUT}/ext5_full"
+fi
 
 echo ">>> [3/4] Unified Ext-0 Paired Bootstrap Sufficiency Audit (all runs vs P_512 & P_all)"
 "${PY}" -m me2503_gp.ext.eval_stats \
