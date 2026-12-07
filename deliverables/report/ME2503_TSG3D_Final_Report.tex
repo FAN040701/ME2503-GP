@@ -1,8 +1,9 @@
 \documentclass[10pt,twocolumn,letterpaper]{article}
 
 \usepackage[margin=0.68in,top=0.78in,bottom=0.78in,columnsep=0.26in]{geometry}
+\usepackage{newtxtext,newtxmath}
 \usepackage{microtype}
-\usepackage{amsmath,amssymb,amsthm}
+\usepackage{amsmath,amsthm}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{multirow}
@@ -10,7 +11,6 @@
 \usepackage{xcolor}
 \usepackage{enumitem}
 \usepackage{caption}
-\usepackage{fancyhdr}
 \usepackage{titlesec}
 \usepackage[colorlinks=true,linkcolor=tsgnavy,citecolor=tsgteal,urlcolor=tsgblue]{hyperref}
 
@@ -33,13 +33,15 @@
 \titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{4pt plus 1pt}
 \titlespacing*{\subsection}{0pt}{7pt plus 1pt minus 1pt}{2pt plus 1pt}
 
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{\footnotesize\color{tsggray}\textit{ME2503 3D Vision --- Final Project Report}}
-\fancyhead[R]{\footnotesize\color{tsggray}\textit{Task-Sufficient Geometry for 3D Object Recognition (TSG-3D)}}
-\fancyfoot[C]{\footnotesize\color{tsggray}\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\footrulewidth}{0pt}
+\makeatletter
+\def\ps@tsghead{%
+  \def\@oddhead{\footnotesize\color{tsggray}\textit{ME2503 3D Vision --- Final Project Report}\hfill\textit{Task-Sufficient Geometry for 3D Object Recognition (TSG-3D)}}%
+  \let\@evenhead\@oddhead
+  \def\@oddfoot{\hfill\footnotesize\color{tsggray}\thepage\hfill}%
+  \let\@evenfoot\@oddfoot
+}
+\makeatother
+\pagestyle{tsghead}
 
 \newtheorem{definition}{Definition}
 \newtheorem{proposition}{Proposition}
