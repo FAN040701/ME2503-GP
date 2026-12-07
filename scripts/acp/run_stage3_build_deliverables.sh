@@ -45,18 +45,15 @@ if command -v pdflatex >/dev/null 2>&1; then
   pdflatex -interaction=nonstopmode -halt-on-error ME2503_TSG3D_Final_Report.tex
   pdflatex -interaction=nonstopmode -halt-on-error ME2503_TSG3D_Final_Report.tex
 else
-  echo "Using static tectonic + pre-warmed cache from AOSS"
+  echo "Using static tectonic + pre-warmed persistent cache"
   cp /mnt/data/tmp/me2503_gp/tools/tectonic /tmp/tectonic
   chmod +x /tmp/tectonic
-  mkdir -p /tmp/xdg_cache
-  if [[ -f /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz ]]; then
-    tar -xzf /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz -C /tmp/xdg_cache
+  XDG_PERSIST="/mnt/afs/260010004/tmp/tectonic_xdg"
+  mkdir -p "${XDG_PERSIST}"
+  if [[ ! -d "${XDG_PERSIST}/tectonic/bundles" && -f /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz ]]; then
+    tar -xzf /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz -C "${XDG_PERSIST}"
   fi
-  # Also merge any previously downloaded files from AFS cache
-  if [[ -d /mnt/afs/260010004/tmp/tectonic_cache/Tectonic ]]; then
-    cp -rn /mnt/afs/260010004/tmp/tectonic_cache/Tectonic/* /tmp/xdg_cache/tectonic/ 2>/dev/null || true
-  fi
-  export XDG_CACHE_HOME="/tmp/xdg_cache"
+  export XDG_CACHE_HOME="${XDG_PERSIST}"
   /tmp/tectonic --keep-logs ME2503_TSG3D_Final_Report.tex
 fi
 cp -f ME2503_TSG3D_Final_Report.pdf "${AOSS_OUT}/ME2503_TSG3D_Final_Report.pdf"
