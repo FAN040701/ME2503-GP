@@ -1,0 +1,40 @@
+{
+  "selection": "Three-seed mean FP32 clean validation only; tie chooses noise; both recipes still reported.",
+  "choices": {
+    "pointnet_full": {
+      "recipe": "cell_noise",
+      "clean_val_macro_means": {
+        "noise": 0.7713036840031521,
+        "cell_noise": 0.7810086682427109
+      }
+    },
+    "pointnet2_knn": {
+      "recipe": "noise",
+      "clean_val_macro_means": {
+        "noise": 0.8436908983451538,
+        "cell_noise": 0.8384776398739163
+      }
+    },
+    "dgcnn_xyz": {
+      "recipe": "noise",
+      "clean_val_macro_means": {
+        "noise": 0.8635712174940898,
+        "cell_noise": 0.857311367218282
+      }
+    },
+    "dgcnn_tri_ppf": {
+      "recipe": "cell_noise",
+      "clean_val_macro_means": {
+        "noise": 0.87471926713948,
+        "cell_noise": 0.8877955082742317
+      }
+    },
+    "dgcnn_xyz_k128": {
+      "recipe": "noise",
+      "clean_val_macro_means": {
+        "noise": 0.8737416272655635,
+        "cell_noise": 0.8702669424743892
+      }
+    }
+  }
+}

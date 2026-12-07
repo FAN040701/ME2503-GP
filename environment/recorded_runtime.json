@@ -1,0 +1,14 @@
+{
+  "python": "3.10.12",
+  "torch": "2.3.0a0+6ddf5cf85e.nv24.04",
+  "cuda": "12.4",
+  "cudnn": 90100,
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "numpy": "1.24.4",
+  "scipy": "1.12.0",
+  "sklearn": "1.2.0",
+  "numba": "0.59.0+1.g20ae2b56c",
+  "cv2": "4.7.0",
+  "matplotlib": "3.8.4",
+  "requests": "2.31.0"
+}

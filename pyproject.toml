@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "me2503-gp"
+version = "1.0.0"
+description = "Geometry-aware sparse point recognition of industrial parts"
+requires-python = ">=3.10"
+dependencies = [
+  "torch>=2.3,<3", "numpy>=1.24,<2", "scipy>=1.12,<1.13",
+  "numba>=0.59,<0.60", "opencv-python-headless>=4.7,<4.8",
+  "scikit-learn>=1.2,<1.3", "requests>=2.31,<3", "matplotlib>=3.8,<3.9"
+]
+
+[tool.setuptools.packages.find]
+include = ["me2503_gp*"]
+
+[tool.setuptools.package-data]
+"me2503_gp.vendor" = ["*.txt"]

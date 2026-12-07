@@ -1,0 +1,72 @@
+{
+  "architecture_checks": [
+    {
+      "model": "pointnet_full",
+      "initial_weights_identical": true,
+      "fp32_logits_identical": true
+    },
+    {
+      "model": "pointnet2_knn",
+      "initial_weights_identical": true,
+      "fp32_logits_identical": true
+    },
+    {
+      "model": "dgcnn_xyz",
+      "initial_weights_identical": true,
+      "fp32_logits_identical": true
+    },
+    {
+      "model": "dgcnn_tri_ppf",
+      "initial_weights_identical": true,
+      "fp32_logits_identical": true
+    },
+    {
+      "model": "xyz_local",
+      "initial_weights_identical": true,
+      "fp32_logits_identical": true
+    },
+    {
+      "model": "tri_local",
+      "initial_weights_identical": true,
+      "fp32_logits_identical": true
+    },
+    {
+      "model": "ppf_local",
+      "initial_weights_identical": true,
+      "fp32_logits_identical": true
+    },
+    {
+      "model": "tri_ppf_local",
+      "initial_weights_identical": true,
+      "fp32_logits_identical": true
+    }
+  ],
+  "selection_checks": 30,
+  "full_test_checks": [
+    {
+      "seed": 17,
+      "instances": 6398,
+      "prediction_matches": 6398
+    },
+    {
+      "seed": 42,
+      "instances": 6398,
+      "prediction_matches": 6398
+    },
+    {
+      "seed": 73,
+      "instances": 6398,
+      "prediction_matches": 6398
+    }
+  ],
+  "training_epoch_loop_ast_identical": true,
+  "status": "passed",
+  "cli_checks": {
+    "training_one_epoch": true,
+    "trained_checkpoint_evaluation": true,
+    "cpu_prediction": true,
+    "released_checkpoint_test_prediction_match": true,
+    "public_download_manifest": true,
+    "panel_cli_dry_run": true
+  }
+}

@@ -1,0 +1,489 @@
+{
+  "epochs": 240,
+  "batch_size": 128,
+  "experiments": [
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_tri_ppf",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_tri_ppf",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_tri_ppf",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "pointnet2_knn",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "pointnet2_knn",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "pointnet2_knn",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "pointnet_full",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "pointnet_full",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "pointnet_full",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 32,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 32,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 32,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 32,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 32,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 32,
+      "seed": 73
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "cell_noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_tri_ppf",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_tri_ppf",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_tri_ppf",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "dgcnn_xyz",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "pointnet2_knn",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "pointnet2_knn",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "pointnet2_knn",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "pointnet_full",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "pointnet_full",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "pointnet_full",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "tri_ppf_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 128,
+      "seed": 73
+    },
+    {
+      "recipe": "noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 17
+    },
+    {
+      "recipe": "noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 42
+    },
+    {
+      "recipe": "noise",
+      "model": "xyz_local",
+      "method": "cc_fps",
+      "budget": 64,
+      "seed": 73
+    }
+  ]
+}

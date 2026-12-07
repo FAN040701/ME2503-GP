@@ -1,0 +1,25 @@
+{
+  "checkpoints": [
+    {
+      "file": "checkpoints/geometry64_seed17.pt",
+      "sha256": "62d747b0f6e41c00993b458dfa495a09cd23dc3c9b172edc093c10ed98cde198",
+      "key": "cell_noise__tri_ppf_local__cc_fps__k64__seed17",
+      "macro_accuracy": 0.7694053135936461,
+      "parameters": 247550
+    },
+    {
+      "file": "checkpoints/geometry64_seed42.pt",
+      "sha256": "238c4ba0bd7113d584e94f5754d191017c3f47f1c92e44e53b0217b65fffeaf9",
+      "key": "cell_noise__tri_ppf_local__cc_fps__k64__seed42",
+      "macro_accuracy": 0.7695060082969589,
+      "parameters": 247550
+    },
+    {
+      "file": "checkpoints/geometry64_seed73.pt",
+      "sha256": "184a117a1935b67229bff026d13d8b1d958cfaa9d85677c098a032814926994d",
+      "key": "cell_noise__tri_ppf_local__cc_fps__k64__seed73",
+      "macro_accuracy": 0.7708346695661912,
+      "parameters": 247550
+    }
+  ]
+}
