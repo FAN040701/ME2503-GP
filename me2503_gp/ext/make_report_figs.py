@@ -381,8 +381,8 @@ def plot_fig5_geometric_audit(audit: dict, fig_dir: Path) -> None:
         for key, lbl, col, fmt in order:
             if key not in strats:
                 continue
-            ys_amb = [strats[key][str(k)]["q95_mean_amb"] for k in ks]
-            ys_zero = [strats[key][str(k)]["q95_zero_amb_pct"] for k in ks]
+            ys_amb = [strats[key][str(k)]["max_mean_amb"] for k in ks]
+            ys_zero = [strats[key][str(k)]["max_zero_amb_pct"] for k in ks]
             axes[0].plot(ks, ys_amb, fmt, color=col, lw=2.0, label=lbl)
             axes[1].plot(ks, ys_zero, fmt, color=col, lw=2.0, label=lbl)
         for ax in (axes[0], axes[1]):
@@ -391,7 +391,7 @@ def plot_fig5_geometric_audit(audit: dict, fig_dir: Path) -> None:
             ax.set_xticklabels([str(k) for k in ks])
             ax.set_xlabel("Selected points k")
         axes[0].set_ylabel("Mean compatible competing CADs $|\\mathcal{A}_{\\neg y}|$")
-        axes[0].set_title("A  T-LESS 30 CAD Ambiguity ($\\tau=5\\text{ mm}$, $q_{95}$)", loc="left", pad=10)
+        axes[0].set_title("A  T-LESS 30 CAD Ambiguity ($\\tau=5\\text{ mm}$, strict max)", loc="left", pad=10)
         axes[0].legend(loc="upper right", frameon=False, fontsize=8.0)
         axes[1].set_ylabel("Zero-ambiguity instances (%)")
         axes[1].set_title("B  T-LESS Complete Disambiguation Rate", loc="left", pad=10)

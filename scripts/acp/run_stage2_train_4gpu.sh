@@ -39,11 +39,17 @@ echo ">>> [1/3] Running all extension training jobs across visible GPUs (Tier 1 
 echo ">>> [2/3] Ext-5: Full stress tests across bundled + newly trained extension checkpoints"
 "${PY}" -m me2503_gp.ext.stress_tests --device cuda:0 --out-dir "${AOSS_OUT}/ext5_full"
 
-echo ">>> [3/3] Unified Ext-0 Paired Bootstrap Sufficiency Audit (all 138 runs vs P_512 & P_all)"
+echo ">>> [3/4] Unified Ext-0 Paired Bootstrap Sufficiency Audit (all 138 runs vs P_512 & P_all)"
 "${PY}" -m me2503_gp.ext.eval_stats \
   --extra-metrics "${AOSS_OUT}/ext_runs/ext_test_metrics.json" \
   --extra-preds "${AOSS_OUT}/ext_runs/ext_test_predictions.npz" \
   --output-dir "${AOSS_OUT}/ext0_unified"
 
+echo ">>> [4/4] Render all publication-quality figures from Stage 1 + Stage 2 verified outputs"
+"${PY}" -m me2503_gp.ext.make_report_figs \
+  --stage1-dir "/mnt/data/tmp/me2503_gp/stage1_out" \
+  --stage2-dir "${AOSS_OUT}" \
+  --fig-dir "${AOSS_OUT}/figs"
+
 echo "=== STAGE 2 COMPLETE $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
-ls -la "${AOSS_OUT}" "${AOSS_OUT}/ext_runs" "${AOSS_OUT}/ext0_unified"
+ls -la "${AOSS_OUT}" "${AOSS_OUT}/ext_runs" "${AOSS_OUT}/ext0_unified" "${AOSS_OUT}/figs"
