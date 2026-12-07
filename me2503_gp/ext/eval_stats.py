@@ -343,6 +343,63 @@ def main() -> None:
             ("tri_ppf_local", "metric_xyz", "cell_noise", "cc_fps", 64),
             ("tri_ppf_local", "scale_free_xyz", "cell_noise", "cc_fps", 64),
         ),
+        (
+            "ladder_Uang64_vs_Unorm64",
+            ("xyz_local", "u_ang", "u_rot2d_noise", "uv_2dfps", 64),
+            ("xyz_local", "u_norm", "u_rot2d_noise", "uv_2dfps", 64),
+        ),
+        # K=128 dip mechanistic diagnosis
+        (
+            "k128_large_local_vs_tri_ppf_128",
+            ("tri_ppf_large_local", "metric_xyz", "cell_noise", "cc_fps", 128),
+            ("tri_ppf_local", "metric_xyz", "cell_noise", "cc_fps", 128),
+        ),
+        (
+            "k128_large_local_vs_tri_ppf_64",
+            ("tri_ppf_large_local", "metric_xyz", "cell_noise", "cc_fps", 128),
+            ("tri_ppf_local", "metric_xyz", "cell_noise", "cc_fps", 64),
+        ),
+        (
+            "k128_cell_noise_full_vs_tri_ppf_128",
+            ("tri_ppf_local", "metric_xyz", "cell_noise_full", "cc_fps", 128),
+            ("tri_ppf_local", "metric_xyz", "cell_noise", "cc_fps", 128),
+        ),
+        (
+            "k128_cell_noise_full_vs_tri_ppf_64",
+            ("tri_ppf_local", "metric_xyz", "cell_noise_full", "cc_fps", 128),
+            ("tri_ppf_local", "metric_xyz", "cell_noise", "cc_fps", 64),
+        ),
+        # Selector preprocessing ablation (matched `noise` recipe, K=64)
+        (
+            "sel_raw_fps_vs_random_xyz64",
+            ("xyz_local", "metric_xyz", "noise", "raw_fps", 64),
+            ("xyz_local", "metric_xyz", "noise", "random", 64),
+        ),
+        (
+            "sel_sor_fps_vs_raw_fps_xyz64",
+            ("xyz_local", "metric_xyz", "noise", "sor_fps", 64),
+            ("xyz_local", "metric_xyz", "noise", "raw_fps", 64),
+        ),
+        (
+            "sel_cc_fps_vs_sor_fps_xyz64",
+            ("xyz_local", "metric_xyz", "noise", "cc_fps", 64),
+            ("xyz_local", "metric_xyz", "noise", "sor_fps", 64),
+        ),
+        (
+            "sel_raw_fps_vs_random_trippf64",
+            ("tri_ppf_local", "metric_xyz", "noise", "raw_fps", 64),
+            ("tri_ppf_local", "metric_xyz", "noise", "random", 64),
+        ),
+        (
+            "sel_sor_fps_vs_raw_fps_trippf64",
+            ("tri_ppf_local", "metric_xyz", "noise", "sor_fps", 64),
+            ("tri_ppf_local", "metric_xyz", "noise", "raw_fps", 64),
+        ),
+        (
+            "sel_cc_fps_vs_sor_fps_trippf64",
+            ("tri_ppf_local", "metric_xyz", "noise", "cc_fps", 64),
+            ("tri_ppf_local", "metric_xyz", "noise", "sor_fps", 64),
+        ),
     ]
 
     # Auto-add sufficiency checks against dense visible references P_512 and P_all (2048)

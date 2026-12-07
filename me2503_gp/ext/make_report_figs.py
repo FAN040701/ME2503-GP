@@ -276,11 +276,11 @@ def plot_fig3_stress(stress: dict, fig_dir: Path) -> None:
     preferred = [
         ("tri_ppf_local__metric_xyz__cc_fps__k64", "Compact Geo K=64"),
         ("tri_ppf_local__metric_xyz__cc_fps__noise__k512", "Compact Geo K=512"),
-        ("xyz_local__metric_xyz__cc_fps__cell_noise__k64", "Compact XYZ K=64"),
-        ("xyz_local__metric_xyz__cc_fps__noise__k512", "Compact XYZ K=512"),
+        ("tri_ppf_large_local__metric_xyz__cc_fps__cell_noise__k128", "Compact Geo K=128 (k_n=24)"),
         ("dgcnn_xyz__metric_xyz__cc_fps__noise__k512", "DGCNN XYZ K=512"),
-        ("xyz_local__u_norm__uv_2dfps__u_rot2d_noise__k64", "2D U_norm K=64"),
+        ("xyz_local__metric_xyz__cc_fps__noise__k512", "Compact XYZ K=512"),
         ("tri_ppf_local__scale_free_xyz__cc_fps__cell_noise__k64", "Scale-Free Geo K=64"),
+        ("xyz_local__u_norm__uv_2dfps__u_rot2d_noise__k64", "2D U_norm K=64 (Depth-Blind)"),
     ]
     chosen = [(k, lbl) for k, lbl in preferred if k in stress]
     if not chosen:
@@ -424,6 +424,83 @@ def plot_fig5_geometric_audit(audit: dict, fig_dir: Path) -> None:
     plt.close(fig)
 
 
+def plot_fig6_selector_and_k128(base: dict, ext: dict, cost: dict | None, fig_dir: Path) -> None:
+    """Figure 6: Selector preprocessing ablation (K=64) + K=128 dip mechanistic diagnosis."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 4.9), layout="constrained")
+    for ax in (ax1, ax2):
+        ax.grid(axis="y", color="#E8EDF2", linewidth=0.7)
+        ax.set_axisbelow(True)
+
+    # Panel A: Selector ablation at K=64 (matched `noise` recipe)
+    sels_cost = (cost or {}).get("selectors_k64_l_repr", {})
+    sel_order = [
+        ("random", "Random", sels_cost.get("random", {}).get("median_ms")),
+        ("raw_fps", "Raw 3D-FPS", sels_cost.get("raw_fps_cpu", {}).get("median_ms")),
+        ("sor_fps", "SOR + FPS", sels_cost.get("sor_fps", {}).get("median_ms")),
+        ("cc_fps", "SOR + CC + FPS", sels_cost.get("cc_fps_512", {}).get("median_ms")),
+    ]
+    xlabels = []
+    xyz_m, xyz_s, tri_m, tri_s = [], [], [], []
+    for skey, slbl, lat in sel_order:
+        xlabels.append(f"{slbl}\n({lat:.2f} ms)" if lat is not None else slbl)
+        if skey == "cc_fps":
+            v_xyz = base.get(("xyz_local", "noise", 64))
+            v_tri = base.get(("tri_ppf_local", "noise", 64))
+        else:
+            v_xyz = ext.get(("xyz_local", "metric_xyz", skey, "noise", 64))
+            v_tri = ext.get(("tri_ppf_local", "metric_xyz", skey, "noise", 64))
+        xyz_m.append(v_xyz[0] if v_xyz else np.nan)
+        xyz_s.append(v_xyz[1] if v_xyz else 0.0)
+        tri_m.append(v_tri[0] if v_tri else np.nan)
+        tri_s.append(v_tri[1] if v_tri else 0.0)
+
+    x = np.arange(len(sel_order))
+    w = 0.36
+    ax1.bar(x - w / 2, xyz_m, yerr=xyz_s, width=w, color=BLUE, capsize=3.5, label="Compact XYZ (noise)")
+    ax1.bar(x + w / 2, tri_m, yerr=tri_s, width=w, color=TEAL, capsize=3.5, label="Compact Geo (noise)")
+    for i in range(len(x)):
+        if np.isfinite(xyz_m[i]):
+            ax1.text(i - w / 2, xyz_m[i] + xyz_s[i] + 1.0, f"{xyz_m[i]:.1f}", ha="center", va="bottom", fontsize=8.4, fontweight="bold")
+        if np.isfinite(tri_m[i]):
+            ax1.text(i + w / 2, tri_m[i] + tri_s[i] + 1.0, f"{tri_m[i]:.1f}", ha="center", va="bottom", fontsize=8.4, fontweight="bold")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(xlabels, fontsize=8.8)
+    ax1.set_ylim(0, 88)
+    ax1.set_ylabel("Test macro accuracy (%)")
+    ax1.set_title("A  Selector Cleaning vs. Latency Trade-Off ($K=64$)", loc="left", pad=10)
+    ax1.legend(loc="upper left", frameon=False, fontsize=8.8)
+
+    # Panel B: K=64 -> 128 dip diagnosis
+    diag_specs = [
+        ("K=64\nBaseline\n($k_n$=12)", base.get(("tri_ppf_local", "cell_noise", 64)), TEAL),
+        ("K=128\nBaseline\n($k_n$=12)", base.get(("tri_ppf_local", "cell_noise", 128)), CORAL),
+        ("K=128\nRadius-Matched\n($k_n$=24)", ext.get(("tri_ppf_large_local", "metric_xyz", "cc_fps", "cell_noise", 128)), BLUE),
+        ("K=128\nFull-Cell Aug\n($k_n$=12)", ext.get(("tri_ppf_local", "metric_xyz", "cc_fps", "cell_noise_full", 128)), AMBER),
+        ("K=512\nDense Ref\n($k_n$=12, noise)", ext.get(("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)), PURPLE),
+    ]
+    valid_diag = [(lbl, v[0], v[1], col) for lbl, v, col in diag_specs if v is not None]
+    if valid_diag:
+        xd = np.arange(len(valid_diag))
+        dm = [r[1] for r in valid_diag]
+        ds = [r[2] for r in valid_diag]
+        dc = [r[3] for r in valid_diag]
+        ax2.bar(xd, dm, yerr=ds, color=dc, capsize=3.5, width=0.58)
+        for i, (m, s) in enumerate(zip(dm, ds)):
+            ax2.text(i, m + s + 0.35, f"{m:.2f}", ha="center", va="bottom", fontsize=8.8, fontweight="bold")
+        ax2.axhline(dm[0], color=TEAL, ls=":", lw=1.0, alpha=0.8)
+        ax2.set_xticks(xd)
+        ax2.set_xticklabels([r[0] for r in valid_diag], fontsize=8.6)
+        ymin = max(60.0, min(dm) - 4.0)
+        ymax = min(85.0, max(dm) + 3.0)
+        ax2.set_ylim(ymin, ymax)
+        ax2.set_ylabel("Test macro accuracy (%)")
+        ax2.set_title("B  Mechanistic Diagnosis of the $K=64 \\rightarrow 128$ Dip", loc="left", pad=10)
+
+    for suf in ("png", "pdf"):
+        fig.savefig(fig_dir / f"fig6_selector_and_k128_diagnosis.{suf}", dpi=220)
+    plt.close(fig)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Render all TSG-3D report figures from verified artifacts.")
     p.add_argument("--stage1-dir", type=Path, required=True)
@@ -463,6 +540,9 @@ def main() -> None:
     audit = _load_json(args.stage1_dir / "ext6_audit" / "ext6_geometric_audit.json")
     if audit:
         plot_fig5_geometric_audit(audit, args.fig_dir)
+
+    if ext:
+        plot_fig6_selector_and_k128(base, ext, cost, args.fig_dir)
 
     print(json.dumps({"status": "ok", "fig_dir": str(args.fig_dir), "files": sorted(f.name for f in args.fig_dir.iterdir())}))
 
