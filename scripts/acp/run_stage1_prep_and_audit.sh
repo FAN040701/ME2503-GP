@@ -36,8 +36,9 @@ echo ">>> [1/8] Core verify_results & extension unit tests"
 echo ">>> [2/8] Ext-0: Paired Bootstrap CIs & 30x30 Confusion on bundled 69 runs"
 "${PY}" -m me2503_gp.ext.eval_stats --output-dir "${AOSS_OUT}/ext0_bundled"
 
-echo ">>> [3/8] Download & prepare T-LESS depth archives (resumable, SHA256-verified)"
-"${PY}" -m me2503_gp.download --workers 8
+echo ">>> [3/8] Download & prepare T-LESS depth archives (mirror-aware, SHA256-verified)"
+export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
+"${PY}" -m me2503_gp.ext.download_mirror --workers 8
 if [ ! -f "${ME2503_DATA_ROOT}/processed/train/xyz.npy" ]; then
   "${PY}" -m me2503_gp.prepare --kind train --workers 12
 fi

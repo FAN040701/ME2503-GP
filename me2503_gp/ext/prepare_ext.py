@@ -30,7 +30,8 @@ from me2503_gp.ext.selectors import (
 )
 
 BOP_REV = "5fd309a04476a842d93abfb584fba9ee7caecdf1"
-CAD_URL = f"https://huggingface.co/datasets/bop-benchmark/tless/resolve/{BOP_REV}/tless_models.zip"
+HF_ENDPOINT = os.environ.get("HF_ENDPOINT", "https://hf-mirror.com").rstrip("/")
+CAD_URL = f"{HF_ENDPOINT}/datasets/bop-benchmark/tless/resolve/{BOP_REV}/tless_models.zip"
 
 
 def _pad_idx(idx: np.ndarray, k: int = 512) -> np.ndarray:
