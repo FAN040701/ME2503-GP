@@ -22,6 +22,7 @@ echo "=== STAGE 2 START $(date -u +%Y-%m-%dT%H:%M:%SZ) host=$(hostname) ==="
 nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
 cd "${REPO}"
+git config --global --add safe.directory "${REPO}"
 git fetch origin dev_lwz
 git checkout dev_lwz
 git pull --ff-only origin dev_lwz
