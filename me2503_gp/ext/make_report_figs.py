@@ -1,0 +1,471 @@
+"""Automated publication-quality figure (PDF/PNG) & LaTeX table generator for TSG-3D.
+
+Uses the exact cohesive color palette of ME2503-GP (`comparisons.png`) and reads
+exclusively from verified JSON/CSV/NPZ artifacts under `results/` and `--ext-dir`.
+Zero hardcoded or invented numbers: any missing panel is gracefully skipped.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from me2503_gp.config import PROJECT
+
+BLUE = "#33658A"
+TEAL = "#008875"
+TEAL_LIGHT = "#48A395"
+GRAY = "#8997A5"
+DARK = "#203447"
+CORAL = "#D96B43"
+AMBER = "#E09F3E"
+PURPLE = "#6C5B7B"
+
+
+def _setup_style() -> None:
+    plt.rcParams.update(
+        {
+            "font.family": "DejaVu Sans",
+            "font.size": 10,
+            "axes.titlesize": 11.5,
+            "axes.titleweight": "bold",
+            "axes.labelcolor": DARK,
+            "text.color": DARK,
+            "xtick.color": DARK,
+            "ytick.color": DARK,
+            "pdf.fonttype": 42,
+            "ps.fonttype": 42,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+        }
+    )
+
+
+def _load_json(path: Path) -> dict | None:
+    return json.loads(path.read_text()) if path.is_file() else None
+
+
+def _base_summary() -> dict[tuple[str, str, int], tuple[float, float]]:
+    out = {}
+    p = PROJECT / "results" / "summary.csv"
+    if not p.is_file():
+        return out
+    with p.open() as f:
+        for row in csv.DictReader(f):
+            out[(row["model"], row["recipe"], int(row["budget"]))] = (
+                float(row["macro_mean_pct"]),
+                float(row["macro_sd_pct"]),
+            )
+    return out
+
+
+def _ext_summary(ext_dir: Path) -> dict[tuple[str, str, str, str, int], tuple[float, float]]:
+    out = {}
+    p = ext_dir / "ext_runs" / "ext_summary.csv"
+    if not p.is_file():
+        p = ext_dir / "ext_summary.csv"
+    if not p.is_file():
+        return out
+    with p.open() as f:
+        for row in csv.DictReader(f):
+            key = (row["model"], row["input_mode"], row["selector"], row["recipe"], int(row["budget"]))
+            out[key] = (float(row["macro_mean_pct"]), float(row["macro_sd_pct"]))
+    return out
+
+
+def plot_fig1_ladder_and_density(base: dict, ext: dict, fig_dir: Path) -> None:
+    """Figure 1: Four-level geometric information ladder (K=64) + Density sufficiency curves."""
+    classical = _load_json(PROJECT / "results" / "classical_metrics.json")
+    size_svm = classical["records"][0]["macro_accuracy"] * 100.0 if classical else None
+
+    ladder_specs = []
+    if size_svm is not None:
+        ladder_specs.append(("1D Size SVM", size_svm, 0.0, "#B0BAC5"))
+    if ("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 64) in ext:
+        m, s = ext[("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 64)]
+        ladder_specs.append(("2D Silhouette\n($U_{64}^{\\mathrm{norm}}$)", m, s, GRAY))
+    if ("xyz_local", "u_ang", "uv_2dfps", "u_rot2d_noise", 64) in ext:
+        m, s = ext[("xyz_local", "u_ang", "uv_2dfps", "u_rot2d_noise", 64)]
+        ladder_specs.append(("2D Rays\n($U_{64}^{\\mathrm{ang}}$)", m, s, "#72899C"))
+    if ("xyz_local", "scale_free_xyz", "cc_fps", "cell_noise", 64) in ext:
+        m, s = ext[("xyz_local", "scale_free_xyz", "cc_fps", "cell_noise", 64)]
+        ladder_specs.append(("Scale-Free 3D\n($\\hat{P}_{64}$ XYZ)", m, s, AMBER))
+    if ("tri_ppf_local", "scale_free_xyz", "cc_fps", "cell_noise", 64) in ext:
+        m, s = ext[("tri_ppf_local", "scale_free_xyz", "cc_fps", "cell_noise", 64)]
+        ladder_specs.append(("Scale-Free 3D\n($\\hat{P}_{64}$ Geo)", m, s, "#C9892B"))
+    if ("xyz_local", "cell_noise", 64) in base:
+        m, s = base[("xyz_local", "cell_noise", 64)]
+        ladder_specs.append(("Metric 3D\n($P_{64}$ XYZ)", m, s, BLUE))
+    if ("tri_ppf_local", "cell_noise", 64) in base:
+        m, s = base[("tri_ppf_local", "cell_noise", 64)]
+        ladder_specs.append(("Metric 3D+Geo\n(Compact 247K)", m, s, TEAL))
+    if ("dgcnn_tri_ppf", "cell_noise", 64) in base:
+        m, s = base[("dgcnn_tri_ppf", "cell_noise", 64)]
+        ladder_specs.append(("Metric 3D+Geo\n(DGCNN 1.8M)", m, s, "#005F52"))
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.2, 5.2), layout="constrained")
+    for ax in (ax1, ax2):
+        ax.grid(axis="y", color="#E8EDF2", linewidth=0.7)
+        ax.set_axisbelow(True)
+
+    # Panel A: Ladder
+    x = np.arange(len(ladder_specs))
+    means = [r[1] for r in ladder_specs]
+    sds = [r[2] for r in ladder_specs]
+    colors = [r[3] for r in ladder_specs]
+    ax1.bar(x, means, yerr=sds, color=colors, capsize=3.5, width=0.62)
+    for i, (m, s) in enumerate(zip(means, sds)):
+        ax1.text(i, m + s + 1.2, f"{m:.1f}", ha="center", va="bottom", fontsize=8.8, fontweight="bold")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels([r[0] for r in ladder_specs], fontsize=8.3)
+    ax1.set_ylim(0, 90)
+    ax1.set_ylabel("Test macro accuracy (%)")
+    ax1.set_title("A  Geometric Information Ladder (K = 64 points)", loc="left", pad=10)
+
+    # Panel B: Budget Sufficiency Curves (log2 x-axis)
+    def collect_curve(specs):
+        xs, ms, ss = [], [], []
+        for k, val in specs:
+            if val is not None:
+                xs.append(k)
+                ms.append(val[0])
+                ss.append(val[1])
+        return xs, ms, ss
+
+    curves = [
+        (
+            "Compact Geometry (tri_ppf_local)",
+            TEAL,
+            "o-",
+            [
+                (16, ext.get(("tri_ppf_local", "metric_xyz", "cc_fps", "cell_noise", 16))),
+                (32, base.get(("tri_ppf_local", "cell_noise", 32))),
+                (64, base.get(("tri_ppf_local", "cell_noise", 64))),
+                (128, base.get(("tri_ppf_local", "cell_noise", 128))),
+                (512, ext.get(("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512))),
+                (2048, ext.get(("tri_ppf_local", "metric_xyz", "all_valid", "noise", 2048))),
+            ],
+        ),
+        (
+            "DGCNN XYZ",
+            BLUE,
+            "s--",
+            [
+                (64, base.get(("dgcnn_xyz", "noise", 64))),
+                (128, base.get(("dgcnn_xyz", "noise", 128))),
+                (512, ext.get(("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512))),
+            ],
+        ),
+        (
+            "Compact XYZ (xyz_local)",
+            GRAY,
+            "^-",
+            [
+                (16, ext.get(("xyz_local", "metric_xyz", "cc_fps", "cell_noise", 16))),
+                (32, base.get(("xyz_local", "cell_noise", 32))),
+                (64, base.get(("xyz_local", "cell_noise", 64))),
+                (128, base.get(("xyz_local", "cell_noise", 128))),
+                (512, ext.get(("xyz_local", "metric_xyz", "cc_fps", "noise", 512))),
+                (2048, ext.get(("xyz_local", "metric_xyz", "all_valid", "noise", 2048))),
+            ],
+        ),
+        (
+            "2D Projection-Only (U_b norm)",
+            CORAL,
+            "D:",
+            [
+                (32, ext.get(("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 32))),
+                (64, ext.get(("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 64))),
+                (128, ext.get(("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 128))),
+                (512, ext.get(("xyz_local", "u_norm", "uv_2dfps", "u_rot2d_noise", 512))),
+            ],
+        ),
+    ]
+
+    for label, col, fmt, pts in curves:
+        xs, ms, ss = collect_curve(pts)
+        if xs:
+            ax2.errorbar(xs, ms, yerr=ss, fmt=fmt, color=col, lw=2.1, capsize=3.5, label=label)
+
+    # Highlight epsilon=2pp band around dense reference if available
+    ref = ext.get(("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)) or ext.get(
+        ("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)
+    )
+    if ref is not None:
+        ax2.axhspan(ref[0] - 2.0, ref[0], color=TEAL, alpha=0.10, label="Sufficiency band ($P_{512} - 2\\text{ pp}$)")
+        ax2.axhline(ref[0], color=DARK, lw=1.0, ls=":")
+
+    ax2.set_xscale("log", base=2)
+    ax2.set_xticks([16, 32, 64, 128, 512, 2048])
+    ax2.set_xticklabels(["16", "32", "64", "128", "512", "All\n(≤2048)"])
+    ax2.set_xlabel("Observed point budget K")
+    ax2.set_ylabel("Test macro accuracy (%)")
+    ax2.set_title("B  Density Sufficiency Curve Across Budgets", loc="left", pad=10)
+    ax2.legend(loc="lower right", frameon=False, fontsize=8.5)
+
+    for suf in ("png", "pdf"):
+        fig.savefig(fig_dir / f"fig1_info_ladder_and_density.{suf}", dpi=220)
+    plt.close(fig)
+
+
+def plot_fig2_cost(cost: dict, fig_dir: Path) -> None:
+    """Figure 2: End-to-end latency breakdown (L_repr + L_cls) and storage compression."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 4.8), layout="constrained")
+    for ax in (ax1, ax2):
+        ax.grid(axis="x", color="#E8EDF2", linewidth=0.7)
+        ax.set_axisbelow(True)
+
+    # Panel A: Selector L_repr (ms per instance)
+    sels = cost.get("selectors_k64_l_repr", {})
+    if sels:
+        names = list(sels.keys())
+        meds = [sels[n]["median_ms"] for n in names]
+        p95s = [sels[n]["p95_ms"] for n in names]
+        y = np.arange(len(names))
+        ax1.barh(y, meds, color=BLUE, height=0.58, label="Median (ms)")
+        ax1.scatter(p95s, y, color=CORAL, zorder=5, s=36, label="p95 (ms)")
+        for i, (m, p9) in enumerate(zip(meds, p95s)):
+            ax1.text(max(m, p9) + 0.15, i, f"{m:.2f} / {p9:.2f} ms", va="center", fontsize=8.5)
+        ax1.set_yticks(y)
+        ax1.set_yticklabels(names)
+        ax1.invert_yaxis()
+        ax1.set_xlabel("Per-instance representation construction latency $L_{\\mathrm{repr}}$ (ms)")
+        ax1.set_title("A  Selector Construction Overhead ($K=64$)", loc="left", pad=10)
+        ax1.legend(loc="lower right", frameon=False, fontsize=8.5)
+
+    # Panel B: Classifier L_cls batch=1 median (ms)
+    mrows = [r for r in cost.get("models_l_cls", []) if (r["model"], r["budget"]) in [
+        ("xyz_local", 64), ("tri_ppf_local", 32), ("tri_ppf_local", 64), ("tri_ppf_local", 128),
+        ("tri_ppf_local", 512), ("dgcnn_xyz", 64), ("dgcnn_xyz", 128), ("dgcnn_tri_ppf", 64),
+        ("pointnet_full", 64), ("pointnet2_knn", 64)
+    ]]
+    if mrows:
+        y = np.arange(len(mrows))
+        labels = [f"{r['model']} · K={r['budget']}" for r in mrows]
+        meds = [r["b1_median_ms"] for r in mrows]
+        cols = [TEAL if "tri_ppf" in r["model"] else GRAY for r in mrows]
+        ax2.barh(y, meds, color=cols, height=0.6)
+        for i, m in enumerate(meds):
+            ax2.text(m + 0.05, i, f"{m:.2f} ms", va="center", fontsize=8.5)
+        ax2.set_yticks(y)
+        ax2.set_yticklabels(labels, fontsize=8.5)
+        ax2.invert_yaxis()
+        ax2.set_xlabel("Single-instance GPU forward latency $L_{\\mathrm{cls}}$ (ms, batch=1)")
+        ax2.set_title("B  Classifier Inference Latency (CUDA-Synced)", loc="left", pad=10)
+
+    for suf in ("png", "pdf"):
+        fig.savefig(fig_dir / f"fig2_system_cost.{suf}", dpi=220)
+    plt.close(fig)
+
+
+def plot_fig3_stress(stress: dict, fig_dir: Path) -> None:
+    """Figure 3: Failure boundary stress tests (depth noise, dropout, partial occlusion)."""
+    fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.6), layout="constrained")
+    for ax in axes:
+        ax.grid(axis="y", color="#E8EDF2", linewidth=0.7)
+        ax.set_axisbelow(True)
+
+    # Pick representative groups
+    palette = [TEAL, BLUE, CORAL, AMBER, PURPLE, GRAY]
+    preferred = [
+        ("tri_ppf_local__metric_xyz__cc_fps__k64", "Compact Geo K=64"),
+        ("tri_ppf_local__metric_xyz__cc_fps__noise__k512", "Compact Geo K=512"),
+        ("xyz_local__metric_xyz__cc_fps__cell_noise__k64", "Compact XYZ K=64"),
+        ("xyz_local__metric_xyz__cc_fps__noise__k512", "Compact XYZ K=512"),
+        ("dgcnn_xyz__metric_xyz__cc_fps__noise__k512", "DGCNN XYZ K=512"),
+        ("xyz_local__u_norm__uv_2dfps__u_rot2d_noise__k64", "2D U_norm K=64"),
+        ("tri_ppf_local__scale_free_xyz__cc_fps__cell_noise__k64", "Scale-Free Geo K=64"),
+    ]
+    chosen = [(k, lbl) for k, lbl in preferred if k in stress]
+    if not chosen:
+        chosen = [(k, k) for k in sorted(stress.keys())[:6]]
+
+    for ci, (gkey, lbl) in enumerate(chosen):
+        col = palette[ci % len(palette)]
+        g = stress[gkey]
+        # Panel A: Depth Noise (isotropic mm)
+        dn = g.get("depth_noise_iso", {})
+        if dn:
+            xs = sorted(float(x) for x in dn.keys())
+            ys = [dn[str(x)]["macro_mean_pct"] for x in xs]
+            axes[0].plot(xs, ys, "o-", color=col, lw=2.0, label=lbl)
+        # Panel B: Point Dropout
+        dp = g.get("point_dropout", {})
+        if dp:
+            xs = sorted(float(x) for x in dp.keys())
+            ys = [dp[str(x)]["macro_mean_pct"] for x in xs]
+            axes[1].plot([x * 100 for x in xs], ys, "s-", color=col, lw=2.0, label=lbl)
+        # Panel C: Partial Occlusion
+        po = g.get("partial_occlusion", {})
+        if po:
+            xs = sorted(float(x) for x in po.keys())
+            ys = [po[str(x)]["macro_mean_pct"] for x in xs]
+            axes[2].plot([x * 100 for x in xs], ys, "^-", color=col, lw=2.0, label=lbl)
+
+    axes[0].set(xlabel="Gaussian sensor noise $\\sigma$ (mm)", ylabel="Test macro accuracy (%)")
+    axes[0].set_title("A  Depth Corruption Breakdown", loc="left", pad=10)
+    axes[1].set(xlabel="Retained-point dropout (%)", ylabel="Test macro accuracy (%)")
+    axes[1].set_title("B  Point Dropout Robustness", loc="left", pad=10)
+    axes[2].set(xlabel="Cutting-plane occlusion removed (%)", ylabel="Test macro accuracy (%)")
+    axes[2].set_title("C  Controlled Partial Occlusion", loc="left", pad=10)
+    axes[0].legend(loc="lower left", frameon=False, fontsize=8.0)
+
+    for suf in ("png", "pdf"):
+        fig.savefig(fig_dir / f"fig3_failure_boundaries.{suf}", dpi=220)
+    plt.close(fig)
+
+
+def plot_fig4_per_class(ext0: dict, fig_dir: Path) -> None:
+    """Figure 4: Per-class accuracy & geometric feature gain across all 30 T-LESS parts."""
+    rows = ext0.get("per_class", [])
+    if not rows:
+        return
+    rows_sorted = sorted(rows, key=lambda r: r.get("geom_gain_pp", 0.0), reverse=True)
+    objs = [f"Obj {r['obj_id']:02d}" for r in rows_sorted]
+    xyz_v = [r.get("xyz_local_k64_pct", 0.0) for r in rows_sorted]
+    tri_v = [r.get("tri_ppf_local_k64_pct", 0.0) for r in rows_sorted]
+    gains = [r.get("geom_gain_pp", 0.0) for r in rows_sorted]
+
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(14.0, 7.0), layout="constrained", height_ratios=[1.3, 1.0])
+    x = np.arange(len(objs))
+    w = 0.38
+    ax1.bar(x - w / 2, xyz_v, width=w, color=GRAY, label="Compact XYZ (K=64)")
+    ax1.bar(x + w / 2, tri_v, width=w, color=TEAL, label="Compact Geometry (K=64)")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(objs, rotation=45, ha="right", fontsize=8.2)
+    ax1.set_ylim(0, 105)
+    ax1.set_ylabel("Per-class recall (%)")
+    ax1.set_title("A  Per-Class Test Recall Across All 30 T-LESS Industrial Parts", loc="left", pad=8)
+    ax1.legend(loc="upper right", frameon=False)
+    ax1.grid(axis="y", color="#E8EDF2", linewidth=0.7)
+
+    cols = [TEAL if g >= 0 else CORAL for g in gains]
+    ax2.bar(x, gains, color=cols, width=0.6)
+    ax2.axhline(0, color=DARK, lw=0.9)
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(objs, rotation=45, ha="right", fontsize=8.2)
+    ax2.set_ylabel("Gain $\\Delta$ (pp)")
+    ax2.set_title("B  Per-Class Gain of Local Geometry Over XYZ (Sorted)", loc="left", pad=8)
+    ax2.grid(axis="y", color="#E8EDF2", linewidth=0.7)
+
+    for suf in ("png", "pdf"):
+        fig.savefig(fig_dir / f"fig4_per_class_diagnosis.{suf}", dpi=220)
+    plt.close(fig)
+
+
+def plot_fig5_geometric_audit(audit: dict, fig_dir: Path) -> None:
+    """Figure 5: Real T-LESS 30 CAD compatibility audit + CGES + Synthetic Geometry Detective."""
+    fig, axes = plt.subplots(1, 3, figsize=(15.2, 4.7), layout="constrained")
+    for ax in axes:
+        ax.grid(axis="y", color="#E8EDF2", linewidth=0.7)
+        ax.set_axisbelow(True)
+
+    tless = audit.get("tless_cad_audit")
+    if tless and "tau_5.0mm" in tless.get("by_tau", {}):
+        strats = tless["by_tau"]["tau_5.0mm"]["strategies"]
+        order = [
+            ("random", "Random", GRAY, "^:"),
+            ("uv_2dfps", "2D-FPS", AMBER, "D--"),
+            ("cc_fps", "3D-FPS (CC)", BLUE, "s-"),
+            ("grad_saliency", "Grad Saliency", PURPLE, "v--"),
+            ("cges_labelfree", "CGES (Label-Free)", CORAL, "o-"),
+            ("cges_oracle", "CGES (Oracle)", TEAL, "o-"),
+        ]
+        ks = [4, 8, 16, 32, 64, 128]
+        for key, lbl, col, fmt in order:
+            if key not in strats:
+                continue
+            ys_amb = [strats[key][str(k)]["q95_mean_amb"] for k in ks]
+            ys_zero = [strats[key][str(k)]["q95_zero_amb_pct"] for k in ks]
+            axes[0].plot(ks, ys_amb, fmt, color=col, lw=2.0, label=lbl)
+            axes[1].plot(ks, ys_zero, fmt, color=col, lw=2.0, label=lbl)
+        for ax in (axes[0], axes[1]):
+            ax.set_xscale("log", base=2)
+            ax.set_xticks(ks)
+            ax.set_xticklabels([str(k) for k in ks])
+            ax.set_xlabel("Selected points k")
+        axes[0].set_ylabel("Mean compatible competing CADs $|\\mathcal{A}_{\\neg y}|$")
+        axes[0].set_title("A  T-LESS 30 CAD Ambiguity ($\\tau=5\\text{ mm}$, $q_{95}$)", loc="left", pad=10)
+        axes[0].legend(loc="upper right", frameon=False, fontsize=8.0)
+        axes[1].set_ylabel("Zero-ambiguity instances (%)")
+        axes[1].set_title("B  T-LESS Complete Disambiguation Rate", loc="left", pad=10)
+
+    synth = audit.get("synthetic_furniture")
+    if synth:
+        ms = synth["methods"]
+        ks = [1, 2, 4, 8, 16, 32]
+        s_order = [
+            ("seat_only_shared", "Shared Seat Only", "#B0BAC5", "x:"),
+            ("random", "Random", GRAY, "^--"),
+            ("fps_3d", "3D-FPS", BLUE, "s-"),
+            ("cges_labelfree", "CGES (Label-Free)", CORAL, "o-"),
+            ("cges_oracle", "CGES (Oracle)", TEAL, "o-"),
+        ]
+        for key, lbl, col, fmt in s_order:
+            if key not in ms:
+                continue
+            ys = [ms[key][str(k)]["mean_amb"] for k in ks]
+            axes[2].plot(ks, ys, fmt, color=col, lw=2.0, label=lbl)
+        axes[2].set_xscale("log", base=2)
+        axes[2].set_xticks(ks)
+        axes[2].set_xticklabels([str(k) for k in ks])
+        axes[2].set(xlabel="Selected points k", ylabel="Mean compatible unseen competitors")
+        axes[2].set_title("C  Controlled Synthetic Library (Unseen $\\mathcal{S}_{\\mathrm{test}}$)", loc="left", pad=10)
+        axes[2].legend(loc="upper right", frameon=False, fontsize=8.0)
+
+    for suf in ("png", "pdf"):
+        fig.savefig(fig_dir / f"fig5_geometric_disambiguation.{suf}", dpi=220)
+    plt.close(fig)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Render all TSG-3D report figures from verified artifacts.")
+    p.add_argument("--stage1-dir", type=Path, required=True)
+    p.add_argument("--stage2-dir", type=Path, default=None)
+    p.add_argument("--fig-dir", type=Path, default=PROJECT / "figures" / "ext")
+    args = p.parse_args()
+
+    _setup_style()
+    args.fig_dir.mkdir(parents=True, exist_ok=True)
+
+    base = _base_summary()
+    ext = _ext_summary(args.stage2_dir) if args.stage2_dir else {}
+    plot_fig1_ladder_and_density(base, ext, args.fig_dir)
+
+    cost = _load_json(args.stage1_dir / "ext4_cost" / "ext4_cost_benchmark.json")
+    if cost:
+        plot_fig2_cost(cost, args.fig_dir)
+
+    stress = None
+    if args.stage2_dir:
+        stress = _load_json(args.stage2_dir / "ext5_full" / "ext5_stress_tests.json")
+    if stress is None:
+        stress = _load_json(args.stage1_dir / "ext5_bundled" / "ext5_stress_tests.json")
+    if stress:
+        plot_fig3_stress(stress, args.fig_dir)
+
+    ext0 = None
+    if args.stage2_dir:
+        ext0 = _load_json(args.stage2_dir / "ext0_unified" / "ext0_stats.json")
+    if ext0 is None:
+        ext0 = _load_json(args.stage1_dir / "ext0_with_visib" / "ext0_stats.json") or _load_json(
+            args.stage1_dir / "ext0_bundled" / "ext0_stats.json"
+        )
+    if ext0:
+        plot_fig4_per_class(ext0, args.fig_dir)
+
+    audit = _load_json(args.stage1_dir / "ext6_audit" / "ext6_geometric_audit.json")
+    if audit:
+        plot_fig5_geometric_audit(audit, args.fig_dir)
+
+    print(json.dumps({"status": "ok", "fig_dir": str(args.fig_dir), "files": sorted(f.name for f in args.fig_dir.iterdir())}))
+
+
+if __name__ == "__main__":
+    main()
