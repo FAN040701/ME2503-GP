@@ -54,7 +54,7 @@ else
     tar --no-same-owner -xzf /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz -C "${XDG_LOCAL}"
   fi
   export XDG_CACHE_HOME="${XDG_LOCAL}"
-  /tmp/tectonic --only-cached --keep-logs ME2503_TSG3D_Final_Report.tex
+  /tmp/tectonic --keep-logs ME2503_TSG3D_Final_Report.tex
 fi
 cp -f ME2503_TSG3D_Final_Report.pdf "${AOSS_OUT}/ME2503_TSG3D_Final_Report.pdf"
 
