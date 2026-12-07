@@ -23,6 +23,7 @@ nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
 cd "${REPO}"
 git config --global --add safe.directory "${REPO}"
+rm -f "${REPO}/.git/index.lock" || true
 for _try in 1 2 3 4 5; do
   if git -c http.version=HTTP/1.1 fetch origin dev_lwz; then break; fi
   sleep 3

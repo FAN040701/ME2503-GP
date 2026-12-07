@@ -26,16 +26,36 @@ nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
 cd "${REPO}"
 git config --global --add safe.directory "${REPO}"
-# Serialize git fetch via flock across concurrent shards sharing AFS repo
-(
-  flock -x 200
+# Cross-node atomic mkdir lock on AFS (flock is node-local on distributed FS)
+LOCKDIR="/mnt/afs/260010004/tmp/me2503_git_lockdir"
+mkdir -p "$(dirname "${LOCKDIR}")"
+_got_lock=0
+for _w in $(seq 1 60); do
+  if mkdir "${LOCKDIR}" 2>/dev/null; then
+    _got_lock=1
+    break
+  fi
+  # Break stale lock older than 90 seconds
+  if [[ -d "${LOCKDIR}" ]] && [[ $(( $(date +%s) - $(stat -c %Y "${LOCKDIR}" 2>/dev/null || echo 0) )) -gt 90 ]]; then
+    rmdir "${LOCKDIR}" 2>/dev/null || true
+  fi
+  sleep 2
+done
+if [[ "${_got_lock}" -eq 1 ]]; then
+  trap 'rmdir "${LOCKDIR}" 2>/dev/null || true' EXIT
+  # Clean any stale git index.lock left by a previously preempted pod
+  if [[ -f "${REPO}/.git/index.lock" ]]; then
+    rm -f "${REPO}/.git/index.lock"
+  fi
   for _try in 1 2 3 4 5; do
     if git -c http.version=HTTP/1.1 fetch origin dev_lwz; then break; fi
     sleep 3
   done
   git checkout dev_lwz
   git pull --ff-only origin dev_lwz || git reset --hard origin/dev_lwz
-) 200>/mnt/afs/260010004/tmp/me2503_git.lock
+  rmdir "${LOCKDIR}" 2>/dev/null || true
+  trap - EXIT
+fi
 echo "HEAD: $(git rev-parse HEAD)"
 
 IFS=',' read -ra GRP_ARR <<< "${SHARD_GROUPS}"
