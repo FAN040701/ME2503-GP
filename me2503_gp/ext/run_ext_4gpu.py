@@ -106,6 +106,7 @@ def main() -> None:
     p.add_argument("--config", type=Path, default=PROJECT / "configs" / "ext_experiments.json")
     p.add_argument("--tier", choices=["tier1", "tier2", "all"], default="all")
     p.add_argument("--group", default=None)
+    p.add_argument("--slice", default=None, help="Optional Python-style slice START:END within the filtered run list")
     p.add_argument("--gpus", type=int, default=None, help="Limit worker count (default: all visible CUDA GPUs)")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--aggregate-only", action="store_true")
@@ -126,6 +127,12 @@ def main() -> None:
         if args.group is not None and r.get("group") != args.group:
             continue
         selected.append(r)
+
+    if args.slice:
+        s_start, s_end = args.slice.split(":", 1)
+        lo = int(s_start) if s_start else None
+        hi = int(s_end) if s_end else None
+        selected = selected[lo:hi]
 
     if args.dry_run:
         for r in selected:

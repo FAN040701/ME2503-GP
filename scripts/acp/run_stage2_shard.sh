@@ -9,6 +9,7 @@ export PYTHONFAULTHANDLER=1
 
 SHARD_NAME="${SHARD_NAME:-shard}"
 SHARD_GROUPS="${SHARD_GROUPS:-dense_ref_xyz}"
+SHARD_SLICE="${SHARD_SLICE:-}"
 
 REPO="/mnt/afs/260010004/projects/ME2503-GP"
 PY="/mnt/afs/260010004/envs/robotwin5090/bin/python"
@@ -39,8 +40,12 @@ echo "HEAD: $(git rev-parse HEAD)"
 
 IFS=',' read -ra GRP_ARR <<< "${SHARD_GROUPS}"
 for grp in "${GRP_ARR[@]}"; do
-  echo ">>> Running group: ${grp}"
-  "${PY}" -m me2503_gp.ext.run_ext_4gpu --group "${grp}" --out-dir "${AOSS_OUT}/${grp}"
+  echo ">>> Running group: ${grp} (slice=${SHARD_SLICE:-all})"
+  if [[ -n "${SHARD_SLICE}" ]]; then
+    "${PY}" -m me2503_gp.ext.run_ext_4gpu --group "${grp}" --slice "${SHARD_SLICE}" --out-dir "${AOSS_OUT}/${grp}"
+  else
+    "${PY}" -m me2503_gp.ext.run_ext_4gpu --group "${grp}" --out-dir "${AOSS_OUT}/${grp}"
+  fi
 done
 
 echo "=== STAGE 2 SHARD [${SHARD_NAME}] COMPLETE $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
