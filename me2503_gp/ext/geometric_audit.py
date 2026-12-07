@@ -105,8 +105,9 @@ def _make_furniture_shape(cls_name: str, rng: np.random.Generator) -> list[tuple
             bh = float(rng.uniform(0.40, 0.50))
             boxes.append((np.array([-w / 2, -d / 2, h + t]), np.array([w / 2, -d / 2 + 0.04, h + t + bh])))
         if cls_name == "wall_shelf":
-            # Rear mounting bracket flush with wall y = -d/2
-            boxes.append((np.array([-w / 2, -d / 2, h - 0.08]), np.array([w / 2, -d / 2 + 0.02, h])))
+            # Wall-mounted shelf with upper backsplash plate matching chair backrest, no legs
+            bh = float(rng.uniform(0.40, 0.50))
+            boxes.append((np.array([-w / 2, -d / 2, h + t]), np.array([w / 2, -d / 2 + 0.04, h + t + bh])))
         return boxes
 
     if cls_name in ("table", "desk"):
@@ -207,10 +208,12 @@ def run_synthetic_audit(tau: float = 0.035, n_per_class: int = 20) -> dict:
         min_k_cges.append(found_k)
 
     # Exact canonical 3-object Geometry Detective check (Chair vs Stool & Wall Shelf)
+    # Chair = seat + 4 legs + backrest; Stool = seat + 4 legs; Wall Shelf = seat + backrest (no legs).
+    # Hence NO single point on Chair excludes both Stool and Wall Shelf -> exact 2-point minimum!
     rng_det = np.random.default_rng(42)
     chair_b = _make_furniture_shape("chair", np.random.default_rng(10))
-    stool_b = [chair_b[0]] + chair_b[1:5]  # exact same seat + 4 legs, no backrest
-    shelf_b = [chair_b[0], (np.array([-0.23, -0.23, 0.38]), np.array([0.23, -0.21, 0.46]))]  # exact same seat
+    stool_b = [chair_b[0]] + chair_b[1:5]          # seat + 4 legs (no backrest)
+    shelf_b = [chair_b[0], chair_b[5]]             # seat + upper backplate (no legs)
     chair_pts = _sample_box_union(chair_b, 512, rng_det)
     d_comp_det = np.stack([_union_surface_distance(chair_pts, stool_b), _union_surface_distance(chair_pts, shelf_b)], axis=1)
     single_zero = bool(np.any((d_comp_det > tau).all(axis=1)))
