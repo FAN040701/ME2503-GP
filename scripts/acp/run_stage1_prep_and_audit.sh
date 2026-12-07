@@ -24,9 +24,13 @@ nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
 cd "${REPO}"
 git config --global --add safe.directory "${REPO}"
-git fetch origin dev_lwz
+for _try in 1 2 3 4 5; do
+  if git -c http.version=HTTP/1.1 fetch origin dev_lwz; then break; fi
+  echo "git fetch retry ${_try}..."
+  sleep 3
+done
 git checkout dev_lwz
-git pull --ff-only origin dev_lwz
+git pull --ff-only origin dev_lwz || git reset --hard origin/dev_lwz
 echo "HEAD: $(git rev-parse HEAD)"
 
 echo ">>> [1/8] Core verify_results & extension unit tests"
