@@ -59,6 +59,7 @@ fi
 cp -f ME2503_TSG3D_Final_Report.pdf "${AOSS_OUT}/ME2503_TSG3D_Final_Report.pdf"
 
 echo ">>> [4/4] Rendering PDF pages (and PPTX if soffice available) to PNG for visual audit"
+rm -f "${AOSS_OUT}"/pdf_pages/page_*.png
 PYTHONPATH="${PKG_DIR}" "${PY}" - <<'PYEOF'
 import fitz
 from pathlib import Path

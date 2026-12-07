@@ -117,9 +117,11 @@ To isolate depth, projective scale, 3D shape, metric scale, and local differenti
   \end{equation}
   \item \textbf{Level 3 (Metric 3D Coordinates $P_K$ and $\SO$-Invariant Local Geometry):} Centering $p_j \leftarrow p_j - \bar{p}$ retains physical millimeter scale. For each point $p_i$ and its $k_g{=}16$ nearest neighbors $p_j$ ($j \neq i$), we estimate an unsigned surface normal $n_i \in \mathbb{S}^2$ as the minimum-eigenvalue eigenvector of the local covariance over $p_i$ and its $k_n{=}12$ nearest retained neighbors. Each directed edge $(i,j)$ is encoded by a 9D exact $\SO$-invariant descriptor~\cite{drost2010ppf,deng2018ppfnet,xiao2020trianglenet}:
   \begin{equation}
-    g_{ij} = \big[\underbrace{\|p_i\|,\,\|p_j\|,\,\|d_{ij}\|}_{\text{triangle lengths}},\;
-    \underbrace{\cos\alpha_o,\,\cos\alpha_i,\,\cos\alpha_j}_{\text{triangle cosines}},\;
-    \underbrace{|n_i \!\cdot\! n_j|,\,|n_i \!\cdot\! u_{ij}|,\,|n_j \!\cdot\! u_{ij}|}_{\text{unsigned PPF normal relations}}\big],
+  \begin{aligned}
+    g_{ij} = \Big[&\underbrace{\|p_i\|,\,\|p_j\|,\,\|d_{ij}\|}_{\text{triangle lengths}},\;
+    \underbrace{\cos\alpha_o,\,\cos\alpha_i,\,\cos\alpha_j}_{\text{triangle cosines}},\\
+    &\underbrace{|n_i \!\cdot\! n_j|,\,|n_i \!\cdot\! u_{ij}|,\,|n_j \!\cdot\! u_{ij}|}_{\text{unsigned PPF normal relations}}\Big],
+  \end{aligned}
     \label{eq:geom_desc}
   \end{equation}
   where $d_{ij} = p_j - p_i$, $u_{ij} = d_{ij}/(\|d_{ij}\| + \epsilon)$, and $\alpha_o, \alpha_i, \alpha_j$ are interior angles of triangle $(0, p_i, p_j)$. Taking absolute dot products removes PCA sign ambiguity while remaining strictly invariant under any $R \in \SO$.
@@ -151,7 +153,7 @@ Because $F_{\text{oracle}}$ is normalized, monotone, and submodular, greedy maxi
 \label{sec:protocol}
 
 \subsection{Dataset, Preprocessing, and Splits}
-All experiments use the official BOP Hugging Face T-LESS PrimeSense distribution (SHA256-verified archives: \texttt{tless\_train\_primesense.zip}, \texttt{tless\_test\_primesense\_bop19.zip}, and \texttt{tless\_models.zip}). Following the exact \texttt{ME2503-GP} split, training retains every third turntable image (`image\_id \% 3 == 0`) with capture groups `(image\_id // 72) \% 5 == 2` held out for validation, yielding \textbf{9,744 training}, \textbf{2,782 validation}, and \textbf{6,398 test} instances across 30 classes and 20 cluttered real scenes.
+All experiments use the official BOP Hugging Face T-LESS PrimeSense distribution (SHA256-verified archives: \texttt{tless\_train\_primesense.zip}, \texttt{tless\_test\_primesense\_bop19.zip}, and \texttt{tless\_models.zip}). Following the exact \texttt{ME2503-GP} split, training retains every third turntable image (\texttt{image\_id \% 3 == 0}) with capture groups \texttt{(image\_id // 72) \% 5 == 2} held out for validation, yielding \textbf{9,744 training}, \textbf{2,782 validation}, and \textbf{6,398 test} instances across 30 classes and 20 cluttered real scenes.
 
 The default shared point selector (\texttt{cc\_fps}) applies three deterministic stages to valid depth pixels: (1) 16-NN statistical outlier removal (\texttt{SOR}, threshold $\mu + 2\sigma$), (2) conservative 8-NN connected-component filtering (\texttt{CC}, pruning isolated background fragments $\le 10\%$ of a dominant $\ge 80\%$ component separated by $> 2\times$ the edge radius), and (3) deterministic 3D farthest-point sampling (\texttt{FPS}) up to 512 points anchored at the point farthest from the observation origin. To dissect preprocessing cost versus accuracy, we additionally construct \texttt{random}, \texttt{raw\_fps} (FPS without SOR or CC), \texttt{sor\_fps} (SOR + FPS without CC), and depth-blind \texttt{uv\_2dfps} sidecars on identical splits.
 
@@ -165,7 +167,7 @@ All 132 neural runs share identical optimization: AdamW ($\text{lr}{=}1.5{\times
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{../../figures/ext/fig1_info_ladder_and_density.pdf}
+  \includegraphics[width=0.95\textwidth]{../../figures/ext/fig1_info_ladder_and_density.pdf}
   \caption{\textbf{Four-level geometric information ladder ($K{=}64$) and density sufficiency curves ($K \in \{16,32,64,128,512\}$).} Mean $\pm$ sample SD across 3 seeds on 6,398 real cluttered T-LESS test instances. \textbf{(A)} Each geometric modality adds large, scene-significant gains: normalizing 2D rays ($+19.22\pp$), adding 3D shape ($+16.04\pp$), adding local differential geometry ($+11.35\pp$ scale-free / $+5.94\pp$ metric), and restoring physical metric scale ($+6.45\pp$--$+11.86\pp$). \textbf{(B)} Compact 64-point local geometry ($76.99\%$) exceeds the dense $P_{512}$ DGCNN reference ($74.68\%$) by $+2.31\pp$, whereas dense 2D silhouettes ($U_{512}^{\text{norm}}$, $49.32\%$) remain $-27.67\pp$ below 64-point 3D geometry and even $-14.66\pp$ below 16-point 3D geometry ($63.98\%$).}
   \label{fig:ladder_density}
 \end{figure*}
@@ -175,7 +177,8 @@ All 132 neural runs share identical optimization: AdamW ($\text{lr}{=}1.5{\times
   \small
   \caption{\textbf{Unified T-LESS benchmark (132 controlled 3-seed runs + 2 classical controls).} Test macro accuracy (\%) and overall accuracy (OA, \%) are reported as mean $\pm$ SD over seeds $\{17, 42, 73\}$. Paired Bootstrap 95\% CIs (10,000 resamples) compare key operating points against the strongest dense $P_{512}$ reference (\texttt{dgcnn\_xyz} $K{=}512$, $74.68\%$). Bold indicates strict $\epsilon{=}2\pp$ scene-cluster sufficiency.}
   \label{tab:main_results}
-  \setlength{\tabcolsep}{4.5pt}
+  \setlength{\tabcolsep}{4.0pt}
+  \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lllcrrrrl@{}}
     \toprule
     \textbf{Group / Level} & \textbf{Model} & \textbf{Input / Selector} & \textbf{Recipe} & \textbf{$K$} & \textbf{Params} & \textbf{Macro (\%)} & \textbf{OA (\%)} & \textbf{$\Delta$ vs.\ DGCNN $P_{512}$ [Scene 95\% CI]} \\
@@ -213,7 +216,8 @@ All 132 neural runs share identical optimization: AdamW ($\text{lr}{=}1.5{\times
     & \texttt{tri\_ppf\_local} (Dense) & Metric / CC-FPS & \texttt{noise} & 512 & 248K & 72.71 $\pm$ 0.36 & 71.28 & $-1.97$ $[-3.02, -0.87]$ \\
     & \textbf{\texttt{dgcnn\_tri\_ppf}} & \textbf{Metric / CC-FPS} & \textbf{\texttt{cell\_noise}} & \textbf{64} & \textbf{1.81M} & \textbf{77.29 $\pm$ 0.09} & \textbf{76.37} & $\mathbf{+2.61}$ $\mathbf{[+1.24, +3.89]}$ \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
   \vspace{2pt}
   {\footnotesize $^\dagger$At $K{=}32$, \texttt{tri\_ppf\_local} meets $\epsilon{=}2\pp$ sufficiency on instance bootstrap ($[-1.94,-0.15]\pp$) and is borderline on 20-scene cluster bootstrap ($[-2.24,+0.11]\pp$), establishing $K^*_{\text{strict}}{=}64$ as the exact scene-sufficient budget.}
 \end{table*}
@@ -238,7 +242,7 @@ Figure~\ref{fig:ladder_density}B resolves whether sparse point budgets truly suf
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{../../figures/ext/fig6_selector_and_k128_diagnosis.pdf}
+  \includegraphics[width=0.95\textwidth]{../../figures/ext/fig6_selector_and_k128_diagnosis.pdf}
   \caption{\textbf{Selector preprocessing trade-off ($K{=}64$) and mechanistic diagnosis of the $K{=}64 \to 128 \to 512$ decline.} \textbf{(A)} Under the matched \texttt{noise} recipe, uncleaned \texttt{Raw 3D-FPS} ($0.34\,\text{ms}$) performs significantly \emph{worse than random sampling} ($-2.58\pp$ on XYZ, $-3.88\pp$ on local geometry) by hunting boundary depth flying-pixels; \texttt{SOR} and \texttt{CC} recover $+18.21\pp$--$+20.55\pp$. \textbf{(B)} Expanding the Voronoi pool (\texttt{cell\_noise\_full}, $76.25\%$) yields zero recovery at $K{=}128$, falsifying pool starvation, whereas radius-matched $k_n{=}24$ (\texttt{tri\_ppf\_large\_local}, $76.56\%$) recovers $41\%$ of the dip without surpassing $K{=}64$ ($76.99\%$).}
   \label{fig:sel_k128}
 \end{figure*}
@@ -251,7 +255,8 @@ A striking empirical anomaly in our results is that \texttt{tri\_ppf\_local} pea
   \small
   \caption{\textbf{Controlled diagnosis of the $K{=}64 \to 128 \to 512$ dip} for \texttt{tri\_ppf\_local} (3-seed mean $\pm$ SD).}
   \label{tab:k128_diag}
-  \setlength{\tabcolsep}{4pt}
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\columnwidth}{!}{%
   \begin{tabular}{@{}lccc@{}}
     \toprule
     \textbf{Variant ($k_n$ / Recipe)} & \textbf{$K$} & \textbf{Macro (\%)} & \textbf{$\Delta$ vs.\ $K{=}64$ [Scene CI]} \\
@@ -262,7 +267,8 @@ A striking empirical anomaly in our results is that \texttt{tri\_ppf\_local} pea
     Radius-Matched ($k_n{=}24$, \texttt{cell\_noise}) & 128 & 76.56 $\pm$ 0.47 & $-0.43$ $[-0.98, +0.13]$ \\
     Dense Ref ($k_n{=}12$, \texttt{noise}) & 512 & 72.71 $\pm$ 0.36 & $-4.28$ $[-5.92, -2.40]$ \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 \begin{itemize}[leftmargin=1.1em,itemsep=2pt,topsep=3pt]
@@ -280,7 +286,7 @@ A striking empirical anomaly in our results is that \texttt{tri\_ppf\_local} pea
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{../../figures/ext/fig2_system_cost.pdf}
+  \includegraphics[width=0.95\textwidth]{../../figures/ext/fig2_system_cost.pdf}
   \caption{\textbf{End-to-end latency profiling on NVIDIA H100 80GB.} \textbf{(A)} Per-instance CPU/GPU representation construction latency $L_{\text{repr}}$ at $K{=}64$ (median bars, p95 orange dots over 120 test instances). \textbf{(B)} CUDA-synchronized single-instance classifier forward latency $L_{\text{cls}}$ (batch=1). CPU \texttt{SOR+CC+FPS} ($13.24\,\text{ms}$) dominates single-frame runtime by $7.7\times$ over neural classification ($1.72\,\text{ms}$), making selector optimization the true single-frame latency lever.}
   \label{fig:cost}
 \end{figure*}
@@ -292,7 +298,8 @@ A rigorous systems assessment must never equate fewer classifier input points wi
   \small
   \caption{\textbf{End-to-end latency, internal compute breakdown, and storage footprint} on NVIDIA H100 (PyTorch 2.7.1).}
   \label{tab:cost}
-  \setlength{\tabcolsep}{3.6pt}
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\columnwidth}{!}{%
   \begin{tabular}{@{}lrrrr@{}}
     \toprule
     \textbf{Model / Component} & \textbf{$K$} & \textbf{b1 (ms)} & \textbf{b64/inst} & \textbf{Bytes (fp32/16)} \\
@@ -315,7 +322,8 @@ A rigorous systems assessment must never equate fewer classifier input points wi
     \texttt{dgcnn\_tri\_ppf} (1.81M) & 64 & 2.57 & 0.053 & 768 / 384 \\
     \texttt{pointnet2\_knn} (1.47M) & 64 & 3.19 & 0.052 & 768 / 384 \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 \paragraph{Where compact geometry genuinely saves compute.}
@@ -330,6 +338,7 @@ At batch=1, however, CPU \texttt{SOR+CC+FPS} ($13.24\,\text{ms}$) is $7.7\times$
   \caption{\textbf{Selector preprocessing ablation at $K{=}64$} (matched \texttt{noise} recipe, 3-seed mean $\pm$ SD, with sequential 20-scene cluster 95\% CIs).}
   \label{tab:selector}
   \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\columnwidth}{!}{%
   \begin{tabular}{@{}lrcc@{}}
     \toprule
     \textbf{Selector ($L_{\text{repr}}$)} & \textbf{\texttt{xyz\_local}} & \textbf{\texttt{tri\_ppf\_local}} & \textbf{Step $\Delta$ (Geo) [Scene CI]} \\
@@ -339,7 +348,8 @@ At batch=1, however, CPU \texttt{SOR+CC+FPS} ($13.24\,\text{ms}$) is $7.7\times$
     \texttt{sor\_fps} ($5.70\,\text{ms}$) & 60.82 $\pm$ 0.19 & 66.40 $\pm$ 0.63 & $\mathbf{+9.99}$ $[+8.16, +11.79]$ \\
     \texttt{cc\_fps} ($13.24\,\text{ms}$) & 71.19 $\pm$ 0.67 & 74.63 $\pm$ 0.53 & $\mathbf{+8.23}$ $[+6.07, +9.97]$ \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 \section{Failure Boundaries and Stress Tests}
@@ -347,14 +357,14 @@ At batch=1, however, CPU \texttt{SOR+CC+FPS} ($13.24\,\text{ms}$) is $7.7\times$
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{../../figures/ext/fig3_failure_boundaries.pdf}
+  \includegraphics[width=0.95\textwidth]{../../figures/ext/fig3_failure_boundaries.pdf}
   \caption{\textbf{Zero-retraining failure-boundary stress tests across 6,398 T-LESS test instances (3-seed means).} \textbf{(A)} Isotropic depth sensor noise: sparse \texttt{Compact Geo K=64} ($65.44\%$ at $\sigma{=}2\,\text{mm}$) outperforms dense \texttt{Compact Geo K=512} ($47.32\%$) by $+18.12\pp$, confirming $\delta\theta \propto \sigma\sqrt{K/k_n}$; above $\sigma \approx 3.7\,\text{mm}$, depth-blind 2D $U_{64}^{\text{norm}}$ ($43.15\%$ flat dashed line) overtakes every 3D model. \textbf{(B)} Retained-point dropout: radius-matched $k_n{=}24$ ($52.22\%$ at $50\%$ drop) and \texttt{Compact Geo K=64} ($45.98\%$) substantially beat 512-point DGCNN ($36.54\%$). \textbf{(C)} Half-space cutting-plane occlusion: metric 3D geometry degrades gracefully relative to scale-free 3D and 2D silhouettes.}
   \label{fig:stress}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{../../figures/ext/fig4_per_class_diagnosis.pdf}
+  \includegraphics[width=0.92\textwidth]{../../figures/ext/fig4_per_class_diagnosis.pdf}
   \caption{\textbf{Per-class test recall and geometric gain across all 30 T-LESS industrial parts ($K{=}64$).} Local differential geometry (\texttt{tri\_ppf\_local}) outperforms coordinate-only \texttt{xyz\_local} on \textbf{27 of 30} parts, led by $+21.09\pp$ on Obj 25, $+17.28\pp$ on Obj 22, $+16.84\pp$ on Obj 27, and $+14.66\pp$ on Obj 19. Only three parts (Obj 08, Obj 01, Obj 21) show slight drops ($-1.12\pp$ to $-4.28\pp$) due to sister-part confusion.}
   \label{fig:per_class}
 \end{figure*}
@@ -367,6 +377,7 @@ Figure~\ref{fig:stress} and Table~\ref{tab:stress} map exact operational failure
   \caption{\textbf{Failure-boundary stress tests (test macro \%, 3-seed mean)} and real BOP visibility-stratified OA (\%).}
   \label{tab:stress}
   \setlength{\tabcolsep}{3.0pt}
+  \resizebox{\columnwidth}{!}{%
   \begin{tabular}{@{}lcccccc@{}}
     \toprule
     & \multicolumn{2}{c}{\textbf{Iso Noise}} & \textbf{Z-Noise} & \textbf{Drop} & \multicolumn{2}{c}{\textbf{Real Visib.\ OA}} \\
@@ -381,14 +392,15 @@ Figure~\ref{fig:stress} and Table~\ref{tab:stress} map exact operational failure
     Scale-Free Geo (64) & 50.97 & 16.28 & 29.02 & 30.27 & 84.00 & 6.75 \\
     2D $U_{64}^{\text{norm}}$ (64) & 43.15 & \textbf{43.15} & 43.15 & 5.86 & 61.19 & 4.10 \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 \paragraph{Depth-noise cliff and depth-blind crossover.}
 Under isotropic depth noise (Figure~\ref{fig:stress}A), \texttt{tri\_ppf\_local} at $K{=}64$ holds $75.26\%$ at $\sigma{=}1\,\text{mm}$ and $65.44\%$ at $\sigma{=}2\,\text{mm}$---beating 512-point \texttt{dgcnn\_xyz} ($64.53\%$) and crushing 512-point \texttt{tri\_ppf\_local} ($47.32\%$) by \textbf{$+18.12\pp$}. This directly confirms Equation~\eqref{eq:snr_law}: sparse sampling acts as a physical low-pass filter that widens the chord baseline $r_k$ for PCA normal estimation. Beyond $\sigma \approx 3.7\,\text{mm}$ isotropic noise (or $\sigma_z \approx 5\,\text{mm}$ Z-only optical noise), all 3D models cross below depth-blind 2D $U_{64}^{\text{norm}}$, which remains invariant at $43.15\%$ ($+16.54\pp$ to $+31.41\pp$ ahead at $\sigma{=}5\,\text{mm}$).
 
 \paragraph{Dropout, controlled occlusion, and real BOP clutter.}
-Under $50\%$ random retained-point dropout (Figure~\ref{fig:stress}B), local geometry models with wide neighborhood support (\texttt{tri\_ppf\_large\_local} $k_n{=}24$: $52.22\%$; \texttt{tri\_ppf\_local} $K{=}64$: $45.98\%$) outlast 512-point \texttt{dgcnn\_xyz} ($36.54\%$) and \texttt{xyz\_local} ($31.44\%$), while 2D $U_{64}^{\text{norm}}$ collapses to $5.86\%$ because resampled duplicate points collapse planar $k$NN neighborhoods to zero distance. Under both $20\%$ half-space cutting-plane occlusion ($59.87\%$ vs.\ $51.03\%$) and real BOP `visib\_fract` stratification ($n{=}3{,}999$ unoccluded $\ge 0.90$: $90.37\%$ OA vs.\ $n{=}553$ heavy occlusion $<0.50$: $15.97\%$ OA), \emph{metric} 3D coordinates consistently outperform \emph{scale-free} $\hat{P}_{64}$ ($84.00\% \to 6.75\%$ OA). Geometrically, partial occlusion truncates the visible bounding radius $r_{\max}$, distorting every re-normalized local distance in $\hat{P}_{64}$, whereas metric coordinates keep distances on the surviving unoccluded surface exact in millimeters. Interestingly, at severe real occlusion (`visib\_fract < 0.50`), ultra-sparse $K{=}16$ \texttt{tri\_ppf\_local} achieves $19.89\%$ OA---beating $K{=}64$ ($15.97\%$) and $K{=}512$ ($9.70\%$) because coarser spacing avoids overfitting to truncated boundary edges.
+Under $50\%$ random retained-point dropout (Figure~\ref{fig:stress}B), local geometry models with wide neighborhood support (\texttt{tri\_ppf\_large\_local} $k_n{=}24$: $52.22\%$; \texttt{tri\_ppf\_local} $K{=}64$: $45.98\%$) outlast 512-point \texttt{dgcnn\_xyz} ($36.54\%$) and \texttt{xyz\_local} ($31.44\%$), while 2D $U_{64}^{\text{norm}}$ collapses to $5.86\%$ because resampled duplicate points collapse planar $k$NN neighborhoods to zero distance. Under both $20\%$ half-space cutting-plane occlusion ($59.87\%$ vs.\ $51.03\%$) and real BOP \texttt{visib\_fract} stratification ($n{=}3{,}999$ unoccluded $\ge 0.90$: $90.37\%$ OA vs.\ $n{=}553$ heavy occlusion $<0.50$: $15.97\%$ OA), \emph{metric} 3D coordinates consistently outperform \emph{scale-free} $\hat{P}_{64}$ ($84.00\% \to 6.75\%$ OA). Geometrically, partial occlusion truncates the visible bounding radius $r_{\max}$, distorting every re-normalized local distance in $\hat{P}_{64}$, whereas metric coordinates keep distances on the surviving unoccluded surface exact in millimeters. Interestingly, at severe real occlusion (\texttt{visib\_fract < 0.50}), ultra-sparse $K{=}16$ \texttt{tri\_ppf\_local} achieves $19.89\%$ OA---beating $K{=}64$ ($15.97\%$) and $K{=}512$ ($9.70\%$) because coarser spacing avoids overfitting to truncated boundary edges.
 
 \paragraph{Per-class diagnosis.}
 Figure~\ref{fig:per_class} shows that local geometry improves \textbf{27 of 30} T-LESS parts, with dramatic gains on fine-featured housings and brackets (Obj 25 $+21.09\pp$, Obj 22 $+17.28\pp$, Obj 27 $+16.84\pp$, Obj 19 $+14.66\pp$, Obj 18 $+11.64\pp$). The top residual confusion pairs of \texttt{tri\_ppf\_local} $K{=}64$ are tightly clustered among visually congruent sister parts: $\text{Obj } 25 \to 26$ ($32.99\%$), $\text{Obj } 21 \leftrightarrow 22$ ($23.09\% / 19.22\%$), $\text{Obj } 2 \to 13$ ($16.63\%$), and $\text{Obj } 2 \to 1$ ($15.93\%$).
@@ -398,7 +410,7 @@ Figure~\ref{fig:per_class} shows that local geometry improves \textbf{27 of 30} 
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{../../figures/ext/fig5_geometric_disambiguation.pdf}
+  \includegraphics[width=0.95\textwidth]{../../figures/ext/fig5_geometric_disambiguation.pdf}
   \caption{\textbf{Real T-LESS 30-CAD geometric compatibility audit ($\tau{=}5\,\text{mm}$) and controlled synthetic library.} \textbf{(A--B)} Across all 6,398 real T-LESS test instances, gradient saliency selects points with \emph{higher} geometric ambiguity ($10.91\%$ zero-ambiguity at $k{=}4$) than uniform random sampling ($15.68\%$). Contrastive greedy selection (\texttt{CGES-LabelFree} $88.65\%$, \texttt{CGES-Oracle} $89.73\%$) nearly saturates the $91.86\%$ single-view identifiability ceiling at just $k{=}4$--$8$ points. \textbf{(C)} On the controlled 5-class synthetic furniture library evaluated against 100 unseen test shapes ($\mathcal{S}_{\text{test}}$), CGES reaches minimum ambiguity at $k{=}2$, whereas shared-seat sampling remains permanently ambiguous.}
   \label{fig:audit}
 \end{figure*}
@@ -412,6 +424,7 @@ We first calibrate the physical tolerance $\tau$ directly to sensor accuracy: pr
   \caption{\textbf{T-LESS 30-CAD disambiguation ($\tau{=}5\,\text{mm}$) vs.\ zero-shot neural classification} (6,398 test instances; strict max zero-ambiguity \% and zero-shot \texttt{tri\_ppf\_local} $K{=}64$ macro \%).}
   \label{tab:cges}
   \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\columnwidth}{!}{%
   \begin{tabular}{@{}lcccc@{}}
     \toprule
     \textbf{Selector} & \textbf{Zero-Amb $k{=}4$} & \textbf{Zero-Amb $k{=}8$} & \textbf{Zero-Amb $k{=}64$} & \textbf{Zero-Shot Acc} \\
@@ -423,7 +436,8 @@ We first calibrate the physical tolerance $\tau$ directly to sensor accuracy: pr
     CGES (Label-Free) & 88.65\% & 90.81\% & 91.39\% & 8.03\% \\
     CGES (Oracle) & \textbf{89.73\%} & \textbf{91.86\%} & \textbf{91.86\%} & 8.08\% \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 \paragraph{The Classification--Disambiguation Paradox is real.}
@@ -446,7 +460,7 @@ To verify that these principles hold under zero training-library leakage, we con
 \label{sec:limitations}
 
 \paragraph{Scope and limitations.}
-Four explicit boundaries bound our conclusions: (1) all models receive ground-truth visible instance masks; noisy real-time instance segmentation masks will increase boundary depth bleed, making 3D \texttt{SOR+CC} cleaning even more critical; (2) the classification protocol is closed-set over 30 known industrial parts, and our CAD audit uses ground-truth BOP poses to measure pure geometric identifiability rather than pose-free CAD matching; (3) single-view severe occlusion (`visib\_fract < 0.50`) remains an intrinsic physical bottleneck ($15.97\%$ OA) that cannot be solved by denser single-view sampling and instead demands multi-view active perception; and (4) single-frame latency is currently bounded by CPU \texttt{SOR+CC+FPS} ($13.24\,\text{ms}$), highlighting GPU-fused outlier filtering as the primary systems engineering opportunity.
+Four explicit boundaries bound our conclusions: (1) all models receive ground-truth visible instance masks; noisy real-time instance segmentation masks will increase boundary depth bleed, making 3D \texttt{SOR+CC} cleaning even more critical; (2) the classification protocol is closed-set over 30 known industrial parts, and our CAD audit uses ground-truth BOP poses to measure pure geometric identifiability rather than pose-free CAD matching; (3) single-view severe occlusion (\texttt{visib\_fract < 0.50}) remains an intrinsic physical bottleneck ($15.97\%$ OA) that cannot be solved by denser single-view sampling and instead demands multi-view active perception; and (4) single-frame latency is currently bounded by CPU \texttt{SOR+CC+FPS} ($13.24\,\text{ms}$), highlighting GPU-fused outlier filtering as the primary systems engineering opportunity.
 
 \paragraph{Actionable deployment playbook.}
 Our findings translate directly into engineering rules for 3D perception pipelines:
