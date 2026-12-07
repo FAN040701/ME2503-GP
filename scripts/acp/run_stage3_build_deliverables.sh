@@ -45,15 +45,15 @@ if command -v pdflatex >/dev/null 2>&1; then
   pdflatex -interaction=nonstopmode -halt-on-error ME2503_TSG3D_Final_Report.tex
   pdflatex -interaction=nonstopmode -halt-on-error ME2503_TSG3D_Final_Report.tex
 else
-  echo "Using static tectonic + pre-warmed persistent cache"
+  echo "Using static tectonic + pre-warmed cache in /tmp/xdg_cache"
   cp /mnt/data/tmp/me2503_gp/tools/tectonic /tmp/tectonic
   chmod +x /tmp/tectonic
-  XDG_PERSIST="/mnt/afs/260010004/tmp/tectonic_xdg"
-  mkdir -p "${XDG_PERSIST}"
-  if [[ ! -d "${XDG_PERSIST}/tectonic/bundles" && -f /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz ]]; then
-    tar -xzf /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz -C "${XDG_PERSIST}"
+  XDG_LOCAL="/tmp/xdg_cache"
+  mkdir -p "${XDG_LOCAL}"
+  if [[ -f /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz ]]; then
+    tar --no-same-owner -xzf /mnt/data/tmp/me2503_gp/tools/tectonic_cache.tar.gz -C "${XDG_LOCAL}"
   fi
-  export XDG_CACHE_HOME="${XDG_PERSIST}"
+  export XDG_CACHE_HOME="${XDG_LOCAL}"
   /tmp/tectonic --keep-logs ME2503_TSG3D_Final_Report.tex
 fi
 cp -f ME2503_TSG3D_Final_Report.pdf "${AOSS_OUT}/ME2503_TSG3D_Final_Report.pdf"
