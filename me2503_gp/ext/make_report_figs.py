@@ -224,6 +224,14 @@ def plot_fig2_cost(cost: dict, fig_dir: Path) -> None:
     # Panel A: Selector L_repr (ms per instance)
     sels = cost.get("selectors_k64_l_repr", {})
     if sels:
+        pretty_map = {
+            "random_cpu": "Random (CPU)",
+            "raw_fps_cpu": "Raw 3D-FPS (CPU)",
+            "uv_2dfps_cpu": "2D-FPS on Rays (CPU)",
+            "raw_fps_gpu": "Raw 3D-FPS (GPU)",
+            "sor_fps_cpu": "SOR + FPS (CPU)",
+            "cc_fps_512_cpu": "SOR + CC + FPS (CPU)",
+        }
         names = list(sels.keys())
         meds = [sels[n]["median_ms"] for n in names]
         p95s = [sels[n]["p95_ms"] for n in names]
@@ -231,9 +239,10 @@ def plot_fig2_cost(cost: dict, fig_dir: Path) -> None:
         ax1.barh(y, meds, color=BLUE, height=0.58, label="Median (ms)")
         ax1.scatter(p95s, y, color=CORAL, zorder=5, s=36, label="p95 (ms)")
         for i, (m, p9) in enumerate(zip(meds, p95s)):
-            ax1.text(max(m, p9) + 0.15, i, f"{m:.2f} / {p9:.2f} ms", va="center", fontsize=8.5)
+            ax1.text(max(m, p9) + 0.25, i, f"{m:.2f} / {p9:.2f} ms", va="center", fontsize=8.5)
         ax1.set_yticks(y)
-        ax1.set_yticklabels(names)
+        ax1.set_yticklabels([pretty_map.get(n, n) for n in names], fontsize=8.8)
+        ax1.set_xlim(0, max(p95s) * 1.32)
         ax1.invert_yaxis()
         ax1.set_xlabel("Per-instance representation construction latency $L_{\\mathrm{repr}}$ (ms)")
         ax1.set_title("A  Selector Construction Overhead ($K=64$)", loc="left", pad=10)
@@ -255,6 +264,7 @@ def plot_fig2_cost(cost: dict, fig_dir: Path) -> None:
             ax2.text(m + 0.05, i, f"{m:.2f} ms", va="center", fontsize=8.5)
         ax2.set_yticks(y)
         ax2.set_yticklabels(labels, fontsize=8.5)
+        ax2.set_xlim(0, max(meds) * 1.24)
         ax2.invert_yaxis()
         ax2.set_xlabel("Single-instance GPU forward latency $L_{\\mathrm{cls}}$ (ms, batch=1)")
         ax2.set_title("B  Classifier Inference Latency (CUDA-Synced)", loc="left", pad=10)
@@ -434,10 +444,10 @@ def plot_fig6_selector_and_k128(base: dict, ext: dict, cost: dict | None, fig_di
     # Panel A: Selector ablation at K=64 (matched `noise` recipe)
     sels_cost = (cost or {}).get("selectors_k64_l_repr", {})
     sel_order = [
-        ("random", "Random", sels_cost.get("random", {}).get("median_ms")),
+        ("random", "Random", sels_cost.get("random_cpu", {}).get("median_ms")),
         ("raw_fps", "Raw 3D-FPS", sels_cost.get("raw_fps_cpu", {}).get("median_ms")),
-        ("sor_fps", "SOR + FPS", sels_cost.get("sor_fps", {}).get("median_ms")),
-        ("cc_fps", "SOR + CC + FPS", sels_cost.get("cc_fps_512", {}).get("median_ms")),
+        ("sor_fps", "SOR + FPS", sels_cost.get("sor_fps_cpu", {}).get("median_ms")),
+        ("cc_fps", "SOR + CC + FPS", sels_cost.get("cc_fps_512_cpu", {}).get("median_ms")),
     ]
     xlabels = []
     xyz_m, xyz_s, tri_m, tri_s = [], [], [], []
