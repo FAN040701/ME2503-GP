@@ -1,0 +1,50 @@
+[
+  {
+    "stem": "fig1_intro_teaser",
+    "pptx": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/ppt/fig1_intro_teaser.pptx",
+    "pdf": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/fig1_intro_teaser.pdf",
+    "png": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/fig1_intro_teaser.png",
+    "crop_engine": "pymupdf_vector_cropbox",
+    "png_dims": [
+      2160,
+      1044
+    ],
+    "pdffonts": "name                                 type              encoding         emb sub uni object ID\n------------------------------------ ----------------- ---------------- --- --- --- ---------\nBAAAAA+TeXGyreTermes-Bold            Type 1            Builtin          yes yes yes     69  0\nCAAAAA+TeXGyreTermes-Regular         Type 1            Builtin          yes yes yes     65  0\n"
+  },
+  {
+    "stem": "fig2_method_overview",
+    "pptx": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/ppt/fig2_method_overview.pptx",
+    "pdf": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/fig2_method_overview.pdf",
+    "png": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/fig2_method_overview.png",
+    "crop_engine": "pymupdf_vector_cropbox",
+    "png_dims": [
+      2160,
+      973
+    ],
+    "pdffonts": "name                                 type              encoding         emb sub uni object ID\n------------------------------------ ----------------- ---------------- --- --- --- ---------\nBAAAAA+TeXGyreTermes-Bold            Type 1            Builtin          yes yes yes    104  0\nCAAAAA+TeXGyreTermes-BoldItalic      Type 1            Builtin          yes yes yes    100  0\nDAAAAA+DejaVuSans-Bold               TrueType          WinAnsi          yes yes yes    108  0\n"
+  },
+  {
+    "stem": "fig3_lightweight_showcase",
+    "pptx": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/ppt/fig3_lightweight_showcase.pptx",
+    "pdf": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/fig3_lightweight_showcase.pdf",
+    "png": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/fig3_lightweight_showcase.png",
+    "crop_engine": "pymupdf_vector_cropbox",
+    "png_dims": [
+      2160,
+      973
+    ],
+    "pdffonts": "name                                 type              encoding         emb sub uni object ID\n------------------------------------ ----------------- ---------------- --- --- --- ---------\nBAAAAA+TeXGyreTermes-Bold            Type 1            Builtin          yes yes yes     60  0\n"
+  },
+  {
+    "stem": "fig4_qualitative_diagnostics",
+    "pptx": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/ppt/fig4_qualitative_diagnostics.pptx",
+    "pdf": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/fig4_qualitative_diagnostics.pdf",
+    "png": "/mnt/data/tmp/me2503_gp/stage5_oral_figures/fig4_qualitative_diagnostics.png",
+    "crop_engine": "pymupdf_vector_cropbox",
+    "png_dims": [
+      2160,
+      1057
+    ],
+    "pdffonts": "name                                 type              encoding         emb sub uni object ID\n------------------------------------ ----------------- ---------------- --- --- --- ---------\nBAAAAA+TeXGyreTermes-Bold            Type 1            Builtin          yes yes yes     64  0\nCAAAAA+DejaVuSans-Bold               TrueType          WinAnsi          yes yes yes     68  0\nDAAAAA+TeXGyreAdventor-Bold          Type 1            Builtin          yes yes yes     60  0\n"
+  }
+]
