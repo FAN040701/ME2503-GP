@@ -231,26 +231,32 @@ class TlessVisualContext:
         audit_p = self.ext_dir / "stage1" / "ext6_audit" / "ext6_geometric_audit.json"
         if audit_p.is_file():
             aud = json.loads(audit_p.read_text())
-            t5 = aud["tless_real_cad"]["taus"]["5.0"]
-            m["paradox_max"] = float(t5["strategies"]["cc_fps"]["64"]["paradox_max_given_tri_ppf_64_correct_pct"])
-            m["paradox_q95"] = float(t5["strategies"]["cc_fps"]["64"]["paradox_q95_given_tri_ppf_64_correct_pct"])
-            m["cges_lf_k4"] = float(t5["strategies"]["cges_labelfree"]["4"]["max_zero_amb_pct"])
-            m["cges_lf_k8"] = float(t5["strategies"]["cges_labelfree"]["8"]["max_zero_amb_pct"])
-            m["grad_sal_k4"] = float(t5["strategies"]["grad_saliency"]["4"]["max_zero_amb_pct"])
-            m["grad_sal_k8"] = float(t5["strategies"]["grad_saliency"]["8"]["max_zero_amb_pct"])
-            m["cc_fps_k64_zero"] = float(t5["strategies"]["cc_fps"]["64"]["max_zero_amb_pct"])
-            m["cges_cls_crash"] = float(aud["tless_real_cad"]["cges_classification_eval"]["cges_labelfree_64_macro_pct"])
+            cad_aud = aud.get("tless_cad_audit", {})
+            t5 = cad_aud.get("by_tau", {}).get("tau_5.0mm", {}).get("strategies", {})
+            if "cc_fps" in t5 and "64" in t5["cc_fps"]:
+                m["paradox_max"] = float(t5["cc_fps"]["64"]["paradox_max_given_tri_ppf_64_correct_pct"])
+                m["paradox_q95"] = float(t5["cc_fps"]["64"]["paradox_q95_given_tri_ppf_64_correct_pct"])
+                m["cc_fps_k64_zero"] = float(t5["cc_fps"]["64"]["max_zero_amb_pct"])
+            if "cges_labelfree" in t5:
+                m["cges_lf_k4"] = float(t5["cges_labelfree"]["4"]["max_zero_amb_pct"])
+                m["cges_lf_k8"] = float(t5["cges_labelfree"]["8"]["max_zero_amb_pct"])
+            if "grad_saliency" in t5:
+                m["grad_sal_k4"] = float(t5["grad_saliency"]["4"]["max_zero_amb_pct"])
+                m["grad_sal_k8"] = float(t5["grad_saliency"]["8"]["max_zero_amb_pct"])
+            zs = cad_aud.get("zero_shot_tri_ppf_eval_on_selected_k64_tau5", {})
+            if "cges_labelfree" in zs:
+                m["cges_cls_crash"] = float(zs["cges_labelfree"]["tri_ppf_64_zero_shot_macro_pct"])
         stress_p = self.ext_dir / "stage2" / "ext5_full" / "ext5_stress_tests.json"
         if stress_p.is_file():
             st = json.loads(stress_p.read_text())
-            for r in st.get("groups", []):
-                lbl = r.get("label", "")
-                if lbl == "tri_ppf_64_cell_noise":
-                    m["snr_k64_2mm"] = float(r["noise_iso"]["2.0"]["macro_mean_pct"])
-                    m["occ_high"] = float(r["real_occlusion"]["visib_ge_0.9"]["oa_mean_pct"])
-                    m["occ_low"] = float(r["real_occlusion"]["visib_lt_0.5"]["oa_mean_pct"])
-                elif lbl == "tri_ppf_512_noise":
-                    m["snr_k512_2mm"] = float(r["noise_iso"]["2.0"]["macro_mean_pct"])
+            g64 = st.get("tri_ppf_local__metric_xyz__cc_fps__k64", {})
+            if g64:
+                m["snr_k64_2mm"] = float(g64["depth_noise_iso"]["2.0"]["macro_mean_pct"])
+                m["occ_high"] = float(g64["real_visibility"]["ge_0.90"]["oa_mean_pct"])
+                m["occ_low"] = float(g64["real_visibility"]["lt_0.50"]["oa_mean_pct"])
+            g512 = st.get("tri_ppf_local__metric_xyz__cc_fps__noise__k512", {})
+            if g512:
+                m["snr_k512_2mm"] = float(g512["depth_noise_iso"]["2.0"]["macro_mean_pct"])
         return m
 
     def _load_all_cad_meshes(self, target_faces: int = 3600) -> None:
