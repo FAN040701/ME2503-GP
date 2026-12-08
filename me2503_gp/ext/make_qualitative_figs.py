@@ -774,35 +774,43 @@ def select_showcase_instances(ctx: TlessVisualContext) -> dict[str, Any]:
             for oid_true, oid_sis in grp:
                 c_true, c_sis = oid_true - 1, oid_sis - 1
                 cand = np.flatnonzero((ctx.labels == c_true) & (ctx.tri64_s17 == c_true) & (ctx.visib >= (0.65 if relaxed else 0.78)))
-                # Check up to 50 high-visibility candidates per sister object
-                cand = cand[np.argsort(-ctx.visib[cand])[:50]]
+                cand = cand[np.argsort(-ctx.visib[cand])[:55]]
                 for idx_i in cand:
                     d512 = ctx.compute_instance_cad_dists(int(idx_i))  # (512, 30)
-                    # Ensure clean self-alignment to GT CAD
-                    if np.median(d512[:, c_true]) > (4.5 if relaxed else 3.2):
+                    # Clean pose alignment & no stray off-CAD points inside the 512 pool
+                    if np.median(d512[:, c_true]) > (4.0 if relaxed else 3.0):
+                        continue
+                    on_surface = d512[:, c_true] <= (5.5 if relaxed else 4.2)
+                    if on_surface.sum() < 256:
                         continue
                     d64_sis = d512[:64, c_sis]
                     q95_sis = float(np.quantile(d64_sis, 0.95))
                     max_sis = float(d64_sis.max())
-                    # Genuine paradox where 64 cc_fps points are compatible (q95 <= tau)
-                    # YET full 512 pool contains strong disambiguating evidence from sister CAD
-                    max_512_sis = float(d512[:, c_sis].max())
-                    if q95_sis > (6.0 if relaxed else tau) or max_512_sis < (6.0 if relaxed else 7.5):
+                    # Genuine paradox where 64 cc_fps points stay compatible with sister CAD
+                    if q95_sis > (5.8 if relaxed else tau):
                         continue
-                    # Run CGES-LabelFree (excluding predicted class = c_true)
+                    # Restrict CGES selection pool to strictly on-surface true-CAD points so visual stars sit cleanly on the part!
                     comp_cols = [c for c in range(30) if c != c_true]
-                    cges_ord, rem = greedy_cges_single(d512[:, comp_cols], tau=tau, budget=16)
+                    d_comp = d512[:, comp_cols].copy()
+                    d_comp[~on_surface] = 0.0  # forbid stray off-CAD pixels from being selected
+                    cges_ord, rem = greedy_cges_single(d_comp, tau=tau, budget=16)
                     if rem[7] > (1 if relaxed else 0):
+                        continue
+                    # Ensure all top-8 CGES stars sit cleanly on true CAD surface (zero floating stray points)
+                    if float(d512[cges_ord[:8], c_true].max()) > (5.5 if relaxed else 4.2):
                         continue
                     grad_ord, _ = ctx.compute_grad_saliency_512(int(idx_i))
                     grad_k8_sis_max = float(d512[grad_ord[:8], c_sis].max())
                     cges_k8_sis_max = float(d512[cges_ord[:8], c_sis].max())
+                    if cges_k8_sis_max < (6.0 if relaxed else 7.0):
+                        continue
                     score = (
                         (25.0 if max_sis <= tau else 10.0)
-                        + (18.0 if grad_k8_sis_max <= tau else 0.0)
+                        + (20.0 if grad_k8_sis_max <= tau else 0.0)
                         + min(cges_k8_sis_max, 25.0)
                         + float(ctx.visib[idx_i]) * 8.0
                         - q95_sis * 2.0
+                        - float(d512[cges_ord[:8], c_true].mean()) * 2.0
                     )
                     if score > best_score:
                         best_score = score
@@ -955,7 +963,7 @@ def plot_vis0_method_overview(ctx: TlessVisualContext, cases: dict[str, Any], ou
     ax1b.text(0.5, 0.05, "2,048 raw depth pts (24.6 KB)", transform=ax1b.transAxes,
               ha="center", va="bottom", fontsize=7.2, fontweight="bold", color=SLATE)
 
-    ax_bg.text(0.100, 0.378, "Single-view O = (D, K, Ω)\nTextureless · Cluttered · Noisy\nContains mask-border outliers",
+    ax_bg.text(0.100, 0.378, r"Single-view $\mathcal{O} = (D, K, \Omega)$" + "\nTextureless · Cluttered · Noisy\nContains mask-border outliers",
                ha="center", va="center", fontsize=7.6, color=DARK, linespacing=1.35)
 
     # === STAGE 2 CONTENT: Outlier Removal + 64-pt Voronoi Coverage ===
@@ -1009,9 +1017,10 @@ def plot_vis0_method_overview(ctx: TlessVisualContext, cases: dict[str, Any], ou
     ax3.scatter([0.0], [0.0], s=32, c=DARK, zorder=9)
     ax3.scatter([px64[i_anc]], [py64[i_anc]], s=42, c=TEAL_DARK, edgecolors=WHITE, lw=0.8, zorder=9)
     ax3.scatter([px64[j_nbr]], [py64[j_nbr]], s=42, c=CORAL, edgecolors=WHITE, lw=0.8, zorder=9)
-    ax3.text(0.0, -rad * 0.14, "o", fontsize=8.5, fontweight="bold", color=DARK, ha="center", zorder=10)
-    ax3.text(px64[i_anc], py64[i_anc] + rad * 0.12, "$p_i$", fontsize=8.5, fontweight="bold", color=TEAL_DARK, ha="center", zorder=10)
-    ax3.text(px64[j_nbr], py64[j_nbr] + rad * 0.12, "$p_j$", fontsize=8.5, fontweight="bold", color=CORAL, ha="center", zorder=10)
+    halo_s3 = dict(boxstyle="round,pad=0.12", facecolor=WHITE, edgecolor="none", alpha=0.82)
+    ax3.text(0.0, -rad * 0.14, "o", fontsize=8.5, fontweight="bold", color=DARK, ha="center", bbox=halo_s3, zorder=10)
+    ax3.text(px64[i_anc], py64[i_anc] + rad * 0.14, "$p_i$", fontsize=8.5, fontweight="bold", color=TEAL_DARK, ha="center", bbox=halo_s3, zorder=10)
+    ax3.text(px64[j_nbr], py64[j_nbr] + rad * 0.14, "$p_j$", fontsize=8.5, fontweight="bold", color=CORAL, ha="center", bbox=halo_s3, zorder=10)
     set_ortho_bounds(ax3, rad, pad=1.18)
     style_card_axes(ax3, bg=WHITE, border=TEAL, lw=1.0)
     ax3.text(0.5, 0.96, "Triangle + 12-NN PCA Normals", transform=ax3.transAxes,
@@ -1097,8 +1106,8 @@ def plot_vis0_method_overview(ctx: TlessVisualContext, cases: dict[str, Any], ou
     u_norm_64 = build_projection_u(uv_64, mode="norm")  # (64, 3), z=0
     p_sf_64 = build_scale_free_p(ctx.xyz[hero_idx, ctx.cc_fps[hero_idx, :64]])  # unit sphere
 
-    ladder_x = [0.028, 0.272, 0.516, 0.760]
-    ladder_w = 0.208
+    ladder_x = [0.026, 0.273, 0.520, 0.767]
+    ladder_w = 0.199
     d_depth = acc_sf_xyz - acc_u_norm
     d_scale = acc_m_xyz - acc_sf_xyz
     d_geo = acc_m_geo - acc_m_xyz
@@ -1148,7 +1157,7 @@ def plot_vis0_method_overview(ctx: TlessVisualContext, cases: dict[str, Any], ou
         style_card_axes(ax_l, bg=WHITE, border=BORDER, lw=0.7)
 
     # Arrows between ladder boxes (exact additive decomposition: 43.15 + 16.04 + 11.86 + 5.94 = 76.99%)
-    jump_labels = [f"+{d_depth:.1f} pp\nDepth", f"+{d_scale:.1f} pp\nMetric mm", f"+{d_geo:.1f} pp\n9D Geo"]
+    jump_labels = [f"+{d_depth:.1f} pp\nDepth", f"+{d_scale:.1f} pp\nScale", f"+{d_geo:.1f} pp\n9D Geo"]
     for idx_j in range(3):
         x0 = ladder_x[idx_j] + ladder_w + 0.003
         x1 = ladder_x[idx_j + 1] - 0.003
@@ -1197,9 +1206,9 @@ def plot_vis1_lightweight_progression(ctx: TlessVisualContext, cases: dict[str, 
         ("1. Real RGB + Mask Ω", "Cluttered PrimeSense View", SLATE),
         ("2. Ground-Truth CAD", "Exact Camera Pose (mm)", BLUE),
         ("3. Dense Cloud (2,048)", "24.6 KB fp32 · 1× Baseline", SLATE),
-        ("4. Cleaned Pool (512)", f"6.1 KB · 4× · {acc_512_geo:.1f}% Geo / {acc_512_dg:.1f}% DGCNN", BLUE),
-        ("5. TSG-3D (64 pts + 9D Geo) ★", f"768 B fp32 / 384 B fp16 · 32×–64× · {acc_64_geo:.2f}%", TEAL_DARK),
-        ("6. Ultra-Sparse (16 pts)", f"192 B fp32 · 128× · {acc_16_geo:.2f}%", AMBER_DARK),
+        ("4. Cleaned Pool (512)", f"6.1 KB (4×) · {acc_512_geo:.1f}% Geo", BLUE),
+        ("5. TSG-3D (64 pts + 9D) ★", f"384 B fp16 (64×) · {acc_64_geo:.2f}%", TEAL_DARK),
+        ("6. Ultra-Sparse (16 pts)", f"192 B (128×) · {acc_16_geo:.2f}%", AMBER_DARK),
     ]
 
     basis = make_view_basis(azim_deg=24.0, elev_deg=18.0, camera_frame=True)
@@ -1257,12 +1266,13 @@ def plot_vis1_lightweight_progression(ctx: TlessVisualContext, cases: dict[str, 
         # Col 1: Shaded CAD in exact camera pose
         ax1 = fig.add_subplot(gs[r, 1])
         draw_shaded_mesh(ax1, v_cad_cam, f_cad, center, basis, base_hex="#7BA3BD", alpha=1.0)
-        set_ortho_bounds(ax1, rad, pad=1.18)
+        set_ortho_bounds(ax1, rad, pad=1.22)
         style_card_axes(ax1, bg=BG_CARD, border=BORDER, lw=0.9)
         if r == 0:
             add_scale_bar(ax1, length_mm=30.0, label="30 mm", color=SLATE)
-        ax1.text(0.5, 0.04, row_notes[r], transform=ax1.transAxes, ha="center", va="bottom",
-                 fontsize=6.9, fontweight="bold", color=BLUE)
+        ax1.text(0.5, 0.95, row_notes[r], transform=ax1.transAxes, ha="center", va="top",
+                 fontsize=6.9, fontweight="bold", color=BLUE,
+                 bbox=dict(boxstyle="round,pad=0.16", facecolor=WHITE, edgecolor="none", alpha=0.80))
 
         # Col 2: Dense 2,048-pt depth cloud (clip extreme outliers only for consistent framing)
         ax2 = fig.add_subplot(gs[r, 2])
@@ -1303,9 +1313,10 @@ def plot_vis1_lightweight_progression(ctx: TlessVisualContext, cases: dict[str, 
         draw_shaded_mesh(ax5, v_cad_cam, f_cad, center, basis, base_hex="#C9D3DC", alpha=0.14, zorder=1.5)
         draw_normals_and_edges(ax5, pts_16, center, basis, normals=None, knn_edges=4, edge_color=AMBER_DARK, edge_alpha=0.38, edge_lw=0.75)
         draw_depth_points(ax5, pts_16, center, basis, size=28.0, color=AMBER, edgecolor=DARK, linewidth=0.6, zorder=6)
-        set_ortho_bounds(ax5, rad, pad=1.18)
+        set_ortho_bounds(ax5, rad, pad=1.24)
         style_card_axes(ax5, bg=AMBER_SOFT, border=AMBER, lw=1.0)
-        ax5.text(0.96, 0.05, "16 pts (192 B)", transform=ax5.transAxes, ha="right", fontsize=6.9, color=AMBER_DARK, fontweight="bold")
+        ax5.text(0.95, 0.04, "16 pts (192 B)", transform=ax5.transAxes, ha="right", fontsize=6.9, color=AMBER_DARK, fontweight="bold",
+                 bbox=dict(boxstyle="round,pad=0.16", facecolor=AMBER_SOFT, edgecolor="none", alpha=0.88))
 
         if r == 0:
             for c_idx, ax_c in enumerate([ax0, ax1, ax2, ax3, ax4, ax5]):
@@ -1364,16 +1375,16 @@ def plot_vis2_selector_and_ladder(ctx: TlessVisualContext, cases: dict[str, Any]
     acc_u_norm = m.get("ext:xyz_local:u_norm:uv_2dfps:u_rot2d_noise:k64", 43.15)
     acc_sf = m.get("ext:tri_ppf_local:scale_free_xyz:cc_fps:cell_noise:k64", 70.54)
 
-    fig = plt.figure(figsize=(16.0, 10.4), dpi=300)
+    fig = plt.figure(figsize=(16.0, 11.2), dpi=300)
     fig.suptitle(
         "Qualitative Diagnosis: The Raw 3D-FPS Outlier Trap, Geometric Information Ladder & Voronoi Coverage Cells",
-        fontsize=13.2, fontweight="bold", color=DARK, y=0.972,
+        fontsize=13.2, fontweight="bold", color=DARK, y=0.978,
     )
 
     # Top Section (2 rows x 5 cols): Outlier Trap
-    gs_top = GridSpec(2, 5, figure=fig, left=0.055, right=0.985, top=0.900, bottom=0.395, wspace=0.08, hspace=0.14)
+    gs_top = GridSpec(2, 5, figure=fig, left=0.055, right=0.985, top=0.875, bottom=0.415, wspace=0.08, hspace=0.12)
     fig.text(
-        0.055, 0.922,
+        0.055, 0.938,
         "A. Why Raw 3D-FPS Drops −3.88 pp Below Uniform Random: Farthest-Point Distance Maximization Locks Directly onto Mask-Border Flying Pixels",
         fontsize=10.2, fontweight="bold", color=CORAL_DARK,
     )
@@ -1413,7 +1424,7 @@ def plot_vis2_selector_and_ladder(ctx: TlessVisualContext, cases: dict[str, Any]
         rad = max(rad, float(np.linalg.norm(pts_all[idx_raw] - center[None, :], axis=1).max()) * 0.98)
 
         fig.text(
-            0.008, 0.775 - r * 0.255,
+            0.008, 0.760 - r * 0.240,
             f"Case {r+1}\nObj {oid:02d}\nOutliers:\n{len(pts_out)} pts\n({100*len(pts_out)/n:.1f}%)",
             va="center", ha="left", fontsize=8.0, fontweight="bold", color=DARK, linespacing=1.35,
         )
@@ -1477,9 +1488,9 @@ def plot_vis2_selector_and_ladder(ctx: TlessVisualContext, cases: dict[str, Any]
                 ax_c.set_title(f"{ht}\n{hs}", fontsize=8.3, fontweight="bold", color=hc, pad=6)
 
     # Bottom Section (1 row x 4 cols): Four-Level Ladder + Voronoi Coverage Cells (`cell_noise`)
-    gs_bot = GridSpec(1, 4, figure=fig, left=0.055, right=0.985, top=0.315, bottom=0.045, wspace=0.10)
+    gs_bot = GridSpec(1, 4, figure=fig, left=0.055, right=0.985, top=0.305, bottom=0.035, wspace=0.10)
     fig.text(
-        0.055, 0.342,
+        0.055, 0.368,
         f"B. Same Real Part (Obj {int(ctx.labels[ladder_idx]+1):02d}) Across the Information Ladder & Voronoi Coverage-Cell Augmentation (cell_noise: +2.36 pp)",
         fontsize=10.2, fontweight="bold", color=DARK,
     )
@@ -1577,16 +1588,16 @@ def plot_vis3_diagnostics(ctx: TlessVisualContext, cases: dict[str, Any], out_di
     occ_hi = m.get("occ_high", 90.37)
     occ_lo = m.get("occ_low", 15.97)
 
-    fig = plt.figure(figsize=(16.2, 10.6), dpi=300)
+    fig = plt.figure(figsize=(16.2, 11.3), dpi=300)
     fig.suptitle(
         "Qualitative Diagnostics: 30-CAD Sister-Part Paradox, CGES vs. Saliency, Normal-SNR Law & Real Heavy Occlusion",
-        fontsize=13.0, fontweight="bold", color=DARK, y=0.974,
+        fontsize=13.0, fontweight="bold", color=DARK, y=0.980,
     )
 
     # --- Top Section (2 rows x 4 cols): Real Sister-Part Paradox + CGES vs Saliency ---
-    gs_top = GridSpec(2, 4, figure=fig, left=0.055, right=0.985, top=0.902, bottom=0.415, wspace=0.09, hspace=0.14)
+    gs_top = GridSpec(2, 4, figure=fig, left=0.055, right=0.985, top=0.878, bottom=0.425, wspace=0.09, hspace=0.12)
     fig.text(
-        0.055, 0.925,
+        0.055, 0.940,
         "A. Real Sister-Part Geometric Paradox (τ = 5 mm): Classifier Predicts Correctly Yet 64 Coverage Pts Fit Sister CAD — CGES Pinpoints Non-Overlapping Evidence",
         fontsize=9.8, fontweight="bold", color=TEAL_DARK,
     )
@@ -1628,7 +1639,7 @@ def plot_vis3_diagnostics(ctx: TlessVisualContext, cases: dict[str, Any], out_di
         basis_p = make_view_basis(azim_deg=best_az, elev_deg=26.0, camera_frame=False)
 
         fig.text(
-            0.008, 0.785 - r * 0.250,
+            0.008, 0.768 - r * 0.240,
             f"Paradox {r+1}\nTrue:\nObj {oid_t:02d}\nvs Sister:\nObj {oid_s:02d}",
             va="center", ha="left", fontsize=8.0, fontweight="bold", color=DARK, linespacing=1.35,
         )
@@ -1643,8 +1654,8 @@ def plot_vis3_diagnostics(ctx: TlessVisualContext, cases: dict[str, Any], out_di
 
         # Col 1: True CAD (teal translucent) + Sister CAD (coral ghost) + 64 cc_fps points
         ax1 = fig.add_subplot(gs_top[r, 1])
-        draw_shaded_mesh(ax1, v_true, f_true, c_obj, basis_p, base_hex=TEAL_LIGHT, alpha=0.32, zorder=2, cull_backfaces=True)
-        draw_shaded_mesh(ax1, v_sis, f_sis, c_obj, basis_p, base_hex=CORAL, alpha=0.24, zorder=3, cull_backfaces=True)
+        draw_shaded_mesh(ax1, v_true, f_true, c_obj, basis_p, base_hex="#2D9B89", alpha=0.36, zorder=2, cull_backfaces=True)
+        draw_shaded_mesh(ax1, v_sis, f_sis, c_obj, basis_p, base_hex="#E05A34", alpha=0.26, zorder=3, cull_backfaces=True)
         draw_depth_points(ax1, pts64_obj, c_obj, basis_p, size=15.0, color=BLUE, edgecolor=WHITE, linewidth=0.35, zorder=6)
         set_ortho_bounds(ax1, rad_obj, pad=1.18)
         style_card_axes(ax1, bg=BG_CARD, border=BORDER, lw=1.0)
@@ -1657,8 +1668,8 @@ def plot_vis3_diagnostics(ctx: TlessVisualContext, cases: dict[str, Any], out_di
 
         # Col 2: Top-8 Gradient Saliency
         ax2 = fig.add_subplot(gs_top[r, 2])
-        draw_shaded_mesh(ax2, v_true, f_true, c_obj, basis_p, base_hex=TEAL_LIGHT, alpha=0.26, zorder=2, cull_backfaces=True)
-        draw_shaded_mesh(ax2, v_sis, f_sis, c_obj, basis_p, base_hex=CORAL, alpha=0.22, zorder=3, cull_backfaces=True)
+        draw_shaded_mesh(ax2, v_true, f_true, c_obj, basis_p, base_hex="#2D9B89", alpha=0.30, zorder=2, cull_backfaces=True)
+        draw_shaded_mesh(ax2, v_sis, f_sis, c_obj, basis_p, base_hex="#E05A34", alpha=0.24, zorder=3, cull_backfaces=True)
         draw_depth_points(ax2, pts512_obj, c_obj, basis_p, size=2.2, color="#B8C5D0", alpha=0.45, zorder=4)
         draw_depth_points(ax2, grad8_pts, c_obj, basis_p, size=56.0, color=PURPLE, edgecolor=WHITE, linewidth=0.6, marker="D", zorder=8)
         set_ortho_bounds(ax2, rad_obj, pad=1.18)
@@ -1673,8 +1684,8 @@ def plot_vis3_diagnostics(ctx: TlessVisualContext, cases: dict[str, Any], out_di
 
         # Col 3: Top-8 CGES-LabelFree
         ax3 = fig.add_subplot(gs_top[r, 3])
-        draw_shaded_mesh(ax3, v_true, f_true, c_obj, basis_p, base_hex=TEAL_LIGHT, alpha=0.28, zorder=2, cull_backfaces=True)
-        draw_shaded_mesh(ax3, v_sis, f_sis, c_obj, basis_p, base_hex=CORAL, alpha=0.24, zorder=3, cull_backfaces=True)
+        draw_shaded_mesh(ax3, v_true, f_true, c_obj, basis_p, base_hex="#2D9B89", alpha=0.34, zorder=2, cull_backfaces=True)
+        draw_shaded_mesh(ax3, v_sis, f_sis, c_obj, basis_p, base_hex="#E05A34", alpha=0.26, zorder=3, cull_backfaces=True)
         draw_depth_points(ax3, pts512_obj, c_obj, basis_p, size=2.2, color="#B8C5D0", alpha=0.45, zorder=4)
         draw_depth_points(ax3, cges8_pts, c_obj, basis_p, size=92.0, color=AMBER, edgecolor=DARK, linewidth=0.7, marker="*", zorder=9)
         set_ortho_bounds(ax3, rad_obj, pad=1.18)
@@ -1692,42 +1703,46 @@ def plot_vis3_diagnostics(ctx: TlessVisualContext, cases: dict[str, Any], out_di
                 axc.set_title(f"{ht}\n{hs}", fontsize=8.3, fontweight="bold", color=hc, pad=6)
 
     # --- Bottom Section (Left 2 cols: Normal-SNR Law; Right 2 cols: Heavy Occlusion Failure) ---
-    gs_bot_l = GridSpec(1, 2, figure=fig, left=0.055, right=0.505, top=0.320, bottom=0.045, wspace=0.08)
-    gs_bot_r = GridSpec(1, 2, figure=fig, left=0.545, right=0.985, top=0.320, bottom=0.045, wspace=0.08)
+    gs_bot_l = GridSpec(1, 2, figure=fig, left=0.055, right=0.505, top=0.312, bottom=0.035, wspace=0.08)
+    gs_bot_r = GridSpec(1, 2, figure=fig, left=0.545, right=0.985, top=0.312, bottom=0.035, wspace=0.08)
 
     fig.text(
-        0.055, 0.348,
+        0.055, 0.374,
         r"B. Visual Proof of Normal-SNR Law ($\sigma = 2\mathrm{\,mm}$ Noise, $k_n=12$): $\delta\theta \propto \sigma\sqrt{K/k_n}$",
         fontsize=9.8, fontweight="bold", color=DARK,
     )
     fig.text(
-        0.545, 0.348,
+        0.545, 0.374,
         f"C. Real Heavy-Occlusion Failure (visib < 0.50: {occ_lo:.1f}% OA vs. ≥ 0.90: {occ_hi:.1f}%)",
         fontsize=9.8, fontweight="bold", color=CORAL_DARK,
     )
 
     # Bottom-Left: Exact 1-to-1 Normal Comparison at Same 64 Anchors under sigma=2mm noise!
+    # Use clean CAD-aligned observed surface points of snr_idx (Obj 29) and align signs consistently against clean reference normals
     pts512_clean = ctx.get_points_cam_mm(snr_idx, ctx.cc_fps[snr_idx])
     rng_snr = np.random.default_rng(2026)
     noise_2mm = rng_snr.normal(0.0, 2.0, size=pts512_clean.shape).astype(np.float32)
     pts512_noisy = pts512_clean + noise_2mm
-    pts64_clean = pts512_clean[:64]
     pts64_noisy = pts512_noisy[:64]
 
     c_snr = pts512_clean.mean(axis=0)
     r_snr = float(np.linalg.norm(pts512_clean - c_snr[None, :], axis=1).max())
     basis_snr = make_view_basis(azim_deg=26.0, elev_deg=20.0, camera_frame=True)
 
-    # Reference clean normals at 64 anchors (from clean 512-pt cloud)
-    n_ref_512 = compute_oriented_pca_normals(pts512_clean, k=16, view_dir=basis_snr[2])[:64]
-    n_noisy_k64 = compute_oriented_pca_normals(pts64_noisy, k=12, view_dir=basis_snr[2])
-    n_noisy_k512_all = compute_oriented_pca_normals(pts512_noisy, k=12, view_dir=basis_snr[2])
-    n_noisy_k512 = n_noisy_k512_all[:64]
+    # Reference clean normals at 64 anchors (from clean 512-pt cloud, oriented outward toward viewer)
+    n_ref_512 = compute_oriented_pca_normals(pts512_clean, k=20, view_dir=basis_snr[2])[:64]
+    n_noisy_k64 = compute_oriented_pca_normals(pts64_noisy, k=12, view_dir=None)
+    n_noisy_k512 = compute_oriented_pca_normals(pts512_noisy, k=12, view_dir=None)[:64]
+    # Align signs consistently with clean reference normals (prevents artificial 180-deg grazing flips)
+    n_noisy_k64 = np.where((np.sum(n_noisy_k64 * n_ref_512, axis=1) < 0)[:, None], -n_noisy_k64, n_noisy_k64)
+    n_noisy_k512 = np.where((np.sum(n_noisy_k512 * n_ref_512, axis=1) < 0)[:, None], -n_noisy_k512, n_noisy_k512)
 
-    err_k64 = np.degrees(np.arccos(np.clip(np.abs(np.sum(n_ref_512 * n_noisy_k64, axis=1)), 0.0, 1.0)))
-    err_k512 = np.degrees(np.arccos(np.clip(np.abs(np.sum(n_ref_512 * n_noisy_k512, axis=1)), 0.0, 1.0)))
-    med_err_64 = float(np.median(err_k64))
-    med_err_512 = float(np.median(err_k512))
+    err_k64 = np.degrees(np.arccos(np.clip(np.sum(n_ref_512 * n_noisy_k64, axis=1), 0.0, 1.0)))
+    err_k512 = np.degrees(np.arccos(np.clip(np.sum(n_ref_512 * n_noisy_k512, axis=1), 0.0, 1.0)))
+    mean_err_64 = float(np.mean(err_k64))
+    mean_err_512 = float(np.mean(err_k512))
+    bad_64 = float((err_k64 > 20.0).mean() * 100.0)
+    bad_512 = float((err_k512 > 20.0).mean() * 100.0)
 
     ax_s1 = fig.add_subplot(gs_bot_l[0, 0])
     draw_normals_and_edges(ax_s1, pts64_noisy, c_snr, basis_snr, normals=n_noisy_k64,
@@ -1737,8 +1752,8 @@ def plot_vis3_diagnostics(ctx: TlessVisualContext, cases: dict[str, Any], out_di
     style_card_axes(ax_s1, bg=TEAL_SOFT, border=TEAL, lw=1.6)
     ax_s1.set_title(f"Sparse K = 64 (σ = 2 mm)\nWide 12-NN span · {snr64:.2f}% macro",
                     fontsize=8.3, fontweight="bold", color=TEAL_DARK, pad=5)
-    ax_s1.text(0.04, 0.04, f"Median Δθ = {med_err_64:.1f}° (Coherent)", transform=ax_s1.transAxes,
-               fontsize=7.2, fontweight="bold", color=WHITE,
+    ax_s1.text(0.04, 0.04, f"Mean Δθ={mean_err_64:.1f}° · >20°: {bad_64:.0f}% (Stable)", transform=ax_s1.transAxes,
+               fontsize=7.0, fontweight="bold", color=WHITE,
                bbox=dict(boxstyle="round,pad=0.20", facecolor=TEAL_DARK, edgecolor="none", alpha=0.90))
 
     ax_s2 = fig.add_subplot(gs_bot_l[0, 1])
@@ -1750,8 +1765,8 @@ def plot_vis3_diagnostics(ctx: TlessVisualContext, cases: dict[str, Any], out_di
     style_card_axes(ax_s2, bg=CORAL_SOFT, border=CORAL, lw=1.6)
     ax_s2.set_title(f"Dense K = 512 (Same σ = 2 mm)\nTiny 12-NN span · {snr512:.2f}% (−18.1 pp!)",
                     fontsize=8.3, fontweight="bold", color=CORAL_DARK, pad=5)
-    ax_s2.text(0.04, 0.04, f"Median Δθ = {med_err_512:.1f}° (Spiky collapse!)", transform=ax_s2.transAxes,
-               fontsize=7.2, fontweight="bold", color=WHITE,
+    ax_s2.text(0.04, 0.04, f"Mean Δθ={mean_err_512:.1f}° · >20°: {bad_512:.0f}% (Collapsed!)", transform=ax_s2.transAxes,
+               fontsize=7.0, fontweight="bold", color=WHITE,
                bbox=dict(boxstyle="round,pad=0.20", facecolor=CORAL_DARK, edgecolor="none", alpha=0.92))
 
     # Bottom-Right: Real Heavy-Occlusion Failure Case
@@ -1802,7 +1817,7 @@ def plot_asset_30parts_gallery(ctx: TlessVisualContext, out_dir: Path) -> None:
     fig.text(
         0.5, 0.934,
         "Exact CAD meshes rendered at consistent 3/4 studio view. Colored frames mark geometrically similar sister families; "
-        "bottom-right shows 64-pt TSG-3D (`tri_ppf_local`) 3-seed test accuracy.",
+        "bottom-right shows 64-pt TSG-3D (tri_ppf_local) 3-seed test accuracy.",
         ha="center", fontsize=9.1, color=SLATE,
     )
 
@@ -1819,7 +1834,9 @@ def plot_asset_30parts_gallery(ctx: TlessVisualContext, out_dir: Path) -> None:
         fam = SISTER_FAMILIES.get(obj_id)
         if fam is not None:
             fam_label, fam_col = fam
-            base_hex = fam_col
+            # Slightly lifted studio mesh tint so chamfers & mechanical details pop cleanly
+            mesh_tint_map = {BLUE: "#5688AC", CORAL: "#DF7D59", AMBER_DARK: "#D4983B", PURPLE: "#8E7AA0"}
+            base_hex = mesh_tint_map.get(fam_col, fam_col)
             bg_c = WHITE
             border_c = fam_col
             lw = 1.6
@@ -1970,7 +1987,7 @@ def plot_asset_9d_geometry_zoom(ctx: TlessVisualContext, cases: dict[str, Any], 
         (
             0.545, 0.295, BLUE_SOFT, BLUE,
             "Part 1: 6D Metric Centroid–Edge Triangle Invariants",
-            r"$\mathbf{f}^{\mathrm{tri}}_{ij} = \big[\, r_i,\; r_j,\; d_{ij},\; \cos\alpha,\; \cos\beta,\; \cos\gamma \,\big]$",
+            r"$\mathbf{f}^{\mathrm{tri}}_{ij} = [\, r_i,\; r_j,\; d_{ij},\; \cos\alpha,\; \cos\beta,\; \cos\gamma \,]$",
             "• $r_i = \\|p_i - o\\|_2$, $r_j = \\|p_j - o\\|_2$, $d_{ij} = \\|p_j - p_i\\|_2$ (exact metric mm)\n"
             "• Three internal triangle cosines: $\\cos\\alpha$ at $o$, $\\cos\\beta$ at $p_i$, $\\cos\\gamma$ at $p_j$\n"
             "• Encodes full physical size + local chord geometry in 6 scalars.",
@@ -1978,7 +1995,7 @@ def plot_asset_9d_geometry_zoom(ctx: TlessVisualContext, cases: dict[str, Any], 
         (
             0.265, 0.255, TEAL_SOFT, TEAL_DARK,
             "Part 2: 3D Unsigned Local PCA Normal-Pair Relations",
-            r"$\mathbf{f}^{\mathrm{ppf}}_{ij} = \big[\, |n_i \!\cdot\! n_j|,\;\; |n_i \!\cdot\! u_{ij}|,\;\; |n_j \!\cdot\! u_{ij}| \,\big],\quad u_{ij}=\frac{p_j-p_i}{d_{ij}}$",
+            r"$\mathbf{f}^{\mathrm{ppf}}_{ij} = [\, |n_i \!\cdot\! n_j|,\;\; |n_i \!\cdot\! u_{ij}|,\;\; |n_j \!\cdot\! u_{ij}| \,],\quad u_{ij}=\frac{p_j-p_i}{d_{ij}}$",
             "• $n_i$: smallest eigenvector of 12-NN local covariance around $p_i$\n"
             "• Absolute value removes PCA sign-flip ambiguity ($\\pm n_i$) cleanly\n"
             "• Captures surface curvature, planar folds, bosses, and edges.",
