@@ -47,7 +47,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection, PolyCollection
 from matplotlib.gridspec import GridSpec
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle
 import numpy as np
 from scipy.spatial import cKDTree
 import torch
@@ -369,7 +369,7 @@ class TlessVisualContext:
 
     def compute_grad_saliency_512(self, idx: int) -> tuple[np.ndarray, int]:
         pts_512 = self.xyz[idx, self.cc_fps[idx]]  # (512, 3) in 100mm
-        xb = torch.as_tensor(pts_512[None], device=self.device, dtype=torch.float32, requires_grad=True)
+        xb = torch.as_tensor(pts_512[None], device=self.device, dtype=torch.float32).clone().requires_grad_(True)
         logits = self.model_tri64(xb, None)
         yhat = int(logits.argmax(dim=1).item())
         self.model_tri64.zero_grad(set_to_none=True)
@@ -908,7 +908,7 @@ def plot_vis0_method_overview(ctx: TlessVisualContext, cases: dict[str, Any], ou
                              facecolor=hdr_col, edgecolor="none", zorder=3)
         ax_bg.add_patch(hdr)
         # Flatten bottom corners of header strip
-        ax_bg.add_patch(plt.Rectangle((x, y + h - 0.048), w, 0.018, facecolor=hdr_col, edgecolor="none", zorder=3))
+        ax_bg.add_patch(Rectangle((x, y + h - 0.048), w, 0.018, facecolor=hdr_col, edgecolor="none", zorder=3))
         ax_bg.text(x + 0.010, y + h - 0.024, title, color=WHITE, fontsize=9.0, fontweight="bold", va="center", zorder=4)
         ax_bg.text(x + w - 0.010, y + h - 0.024, badge, color="#E3F2F0", fontsize=7.6, fontweight="bold",
                    ha="right", va="center", zorder=4)

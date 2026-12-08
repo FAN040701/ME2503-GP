@@ -24,8 +24,8 @@ cd "${REPO}"
 git config --global --add safe.directory "${REPO}"
 rm -f "${REPO}/.git/index.lock" || true
 for _try in 1 2 3 4 5; do
-  if git -c http.version=HTTP/1.1 fetch origin dev_lwz; then break; fi
-  sleep 3
+  if timeout 25 git -c http.version=HTTP/1.1 fetch origin dev_lwz; then break; fi
+  sleep 2
 done
 git checkout dev_lwz
 git pull --ff-only origin dev_lwz || git reset --hard origin/dev_lwz
