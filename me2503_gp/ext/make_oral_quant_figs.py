@@ -174,18 +174,18 @@ def plot_fig5_ladder_and_density(base: dict, ext: dict, out_dir: Path) -> None:
     ax1.get_yticklabels()[0].set_fontweight("bold")
     ax1.get_yticklabels()[0].set_color(EMERALD)
     ax1.invert_yaxis()
-    ax1.set_xlim(0, 91)
+    ax1.set_xlim(0, 95)
     ax1.set_xlabel("Test Macro Accuracy (%)")
     ax1.set_title("(a) Geometric Ladder ($K = 64$)", pad=6)
     ax1.grid(axis="x", linestyle=":", zorder=1)
-    ax1.legend(loc="lower right", frameon=True, framealpha=0.95, edgecolor=SLATE_PALE, fontsize=7.1, handlelength=1.4)
+    ax1.legend(loc="lower right", frameon=True, framealpha=0.95, edgecolor=SLATE_PALE, fontsize=7.0, handlelength=1.4)
 
-    # Compact gain badge highlighting +33.8 pp total over 2D silhouette
+    # Compact gain badge tucked cleanly in open space alongside short bottom bars (zero overlap!)
     ax1.text(
-        0.96, 0.42,
+        0.97, 0.29,
         "+16.0 pp Depth\n+11.9 pp Metric\n+5.9 pp 9D Geo",
-        transform=ax1.transAxes, ha="right", va="center", fontsize=7.2, fontweight="bold", color=EMERALD,
-        bbox=dict(boxstyle="round,pad=0.25", facecolor=MINT_BG, edgecolor=EMERALD, lw=0.8),
+        transform=ax1.transAxes, ha="right", va="center", fontsize=7.1, fontweight="bold", color=EMERALD,
+        bbox=dict(boxstyle="round,pad=0.22", facecolor=MINT_BG, edgecolor=EMERALD, lw=0.8),
         zorder=7,
     )
 
@@ -266,12 +266,13 @@ def plot_fig5_ladder_and_density(base: dict, ext: dict, out_dir: Path) -> None:
     ax2.set_xticks([16, 32, 64, 128, 512])
     ax2.set_xticklabels(["16", "32", "64", "128", "512"])
     ax2.set_xlim(12, 720)
-    ax2.set_ylim(36, 86.5)
+    ax2.set_ylim(23, 87)
     ax2.set_xlabel("Point Budget $K$ (log$_2$)")
     ax2.set_ylabel("Test Macro Accuracy (%)")
     ax2.set_title("(b) Density Sufficiency Curve", pad=6)
     ax2.grid(True, linestyle=":", zorder=1)
-    ax2.legend(loc="lower right", frameon=True, framealpha=0.95, edgecolor=SLATE_PALE, fontsize=7.0, handlelength=1.4)
+    ax2.legend(loc="lower right", ncol=2, frameon=True, framealpha=0.96, edgecolor=SLATE_PALE,
+               fontsize=6.4, handlelength=1.2, columnspacing=0.6)
 
     _save_dual(fig, out_dir, "fig5_ladder_and_density_oral")
 
@@ -288,16 +289,16 @@ def plot_fig6_cost_and_robustness(base: dict, ext: dict, cost: dict, stress: dic
     # === Panel (a): GPU Inference Cost vs Accuracy Pareto ===
     l_map = {(r["model"], r["budget"]): r for r in cost.get("models_l_cls", [])}
     pts_pareto = [
-        ("TSG-3D 64 ($\\star$)", ("tri_ppf_local", 64), base[("tri_ppf_local", "cell_noise", 64)][0], TEAL, "*", 115, (-2, -13)),
-        ("TSG-3D 32", ("tri_ppf_local", 32), base[("tri_ppf_local", "cell_noise", 32)][0], "#38A394", "o", 42, (4, -4)),
-        ("TSG-3D 512", ("tri_ppf_local", 512), ext[("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)][0], SLATE_MID, "o", 38, (-36, -11)),
-        ("DGCNN 512", ("dgcnn_xyz", 512), ext[("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)][0], GOLD, "D", 44, (-44, 5)),
-        ("DGCNN+Geo 64", ("dgcnn_tri_ppf", 64), base[("dgcnn_tri_ppf", "cell_noise", 64)][0], AMBER, "D", 44, (5, 2)),
-        ("PointNet++ 64", ("pointnet2_knn", 64), base[("pointnet2_knn", "noise", 64)][0], SLATE_LIGHT, "^", 42, (-38, 5)),
-        ("PointNet 64", ("pointnet_full", 64), base[("pointnet_full", "noise", 64)][0], "#94A3B8", "v", 42, (5, -3)),
+        ("TSG-3D 64 ($\\star$)", ("tri_ppf_local", 64), base[("tri_ppf_local", "cell_noise", 64)][0], TEAL, "*", 115, (-20, 8)),
+        ("TSG-3D 32", ("tri_ppf_local", 32), base[("tri_ppf_local", "cell_noise", 32)][0], "#38A394", "o", 42, (6, -5)),
+        ("TSG-3D 512", ("tri_ppf_local", 512), ext[("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)][0], SLATE_MID, "o", 38, (-28, -14)),
+        ("DGCNN 512", ("dgcnn_xyz", 512), ext[("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)][0], GOLD, "D", 44, (-16, 8)),
+        ("DGCNN+Geo 64", ("dgcnn_tri_ppf", 64), base[("dgcnn_tri_ppf", "cell_noise", 64)][0], AMBER, "D", 44, (7, 3)),
+        ("PointNet++ 64", ("pointnet2_knn", 64), base[("pointnet2_knn", "noise", 64)][0], SLATE_LIGHT, "^", 42, (6, -4)),
+        ("PointNet 64", ("pointnet_full", 64), base[("pointnet_full", "noise", 64)][0], "#94A3B8", "v", 42, (6, -3)),
     ]
     # Shaded top-left optimal zone
-    ax1.axvspan(0.008, 0.035, ymin=0.62, ymax=1.0, color=MINT_BG, alpha=0.80, zorder=0)
+    ax1.axvspan(0.009, 0.038, ymin=0.60, ymax=1.0, color=MINT_BG, alpha=0.80, zorder=0)
     for lbl, mkey, acc_v, col, mk, sz, (dx, dy) in pts_pareto:
         rec = l_map.get(mkey)
         if not rec:
@@ -306,12 +307,12 @@ def plot_fig6_cost_and_robustness(base: dict, ext: dict, cost: dict, stress: dic
         ax1.scatter([x_ms], [acc_v], s=sz, c=col, marker=mk, edgecolors=SLATE_DARK, linewidths=0.7, zorder=6)
         ax1.annotate(
             lbl, xy=(x_ms, acc_v), xytext=(dx, dy), textcoords="offset points",
-            fontsize=6.7, fontweight="bold" if "\\star" in lbl else "normal",
+            fontsize=6.5, fontweight="bold" if "\\star" in lbl else "normal",
             color=EMERALD if "\\star" in lbl else SLATE_DARK, zorder=7,
         )
     ax1.set_xscale("log")
-    ax1.set_xlim(0.01, 2.5)
-    ax1.set_ylim(54, 82)
+    ax1.set_xlim(0.009, 2.8)
+    ax1.set_ylim(58, 83.5)
     ax1.set_xlabel("Batch GPU Latency (ms/inst)")
     ax1.set_ylabel("Test Macro (%)")
     ax1.set_title("(a) Inference Pareto", pad=6)
@@ -334,23 +335,27 @@ def plot_fig6_cost_and_robustness(base: dict, ext: dict, cost: dict, stress: dic
         ys = [dn[str(x)]["macro_mean_pct"] for x in xs]
         ax2.plot(xs, ys, fmt, color=col, lw=lw, markersize=ms, label=lbl, zorder=5 if col == TEAL else 4)
 
-    # Annotate exact +18.1 pp gap at sigma=2mm
+    # Annotate exact +18.1 pp gap at sigma=2mm cleanly in open lower-left white space!
     ax2.annotate(
         "", xy=(2.0, 65.44), xytext=(2.0, 47.32),
         arrowprops=dict(arrowstyle="<->", color=CRIMSON, lw=1.25), zorder=7,
     )
-    ax2.text(
-        2.35, 56.4, "+18.1 pp\n@ 2 mm", fontsize=7.0, fontweight="bold", color=CRIMSON, va="center",
-        bbox=dict(boxstyle="round,pad=0.18", facecolor="#FDEDEC", edgecolor=CRIMSON, lw=0.7), zorder=8,
+    ax2.annotate(
+        "+18.1 pp\n@ 2 mm",
+        xy=(2.0, 47.0), xytext=(0.15, 21.0),
+        fontsize=6.8, fontweight="bold", color=CRIMSON, va="center",
+        bbox=dict(boxstyle="round,pad=0.18", facecolor="#FDEDEC", edgecolor=CRIMSON, lw=0.7),
+        arrowprops=dict(arrowstyle="->", color=CRIMSON, lw=0.95, connectionstyle="arc3,rad=-0.15"),
+        zorder=8,
     )
     ax2.set_xlim(-0.3, 10.4)
-    ax2.set_ylim(5, 82)
+    ax2.set_ylim(5, 83)
     ax2.set_xticks([0, 2, 5, 10])
     ax2.set_xlabel("Isotropic Noise $\\sigma$ (mm)")
     ax2.set_ylabel("Test Macro (%)")
     ax2.set_title("(b) Normal-SNR Collapse", pad=6)
     ax2.grid(True, linestyle=":", zorder=1)
-    ax2.legend(loc="upper right", frameon=True, framealpha=0.94, edgecolor=SLATE_PALE, fontsize=6.5, handlelength=1.4)
+    ax2.legend(loc="upper right", frameon=True, framealpha=0.95, edgecolor=SLATE_PALE, fontsize=6.2, handlelength=1.3)
 
     # === Panel (c): Real BOP Visibility Cliff ===
     vis_d = stress["tri_ppf_local__metric_xyz__cc_fps__k64"]["real_visibility"]
@@ -399,9 +404,9 @@ def plot_fig7_disambiguation_and_selectors(base: dict, ext: dict, audit: dict, e
 
     ax1.annotate(
         "k=4: 88.7% vs.\n10.9% Saliency",
-        xy=(4, 88.65), xytext=(11, 56),
-        fontsize=7.0, fontweight="bold", color=EMERALD,
-        bbox=dict(boxstyle="round,pad=0.20", facecolor=MINT_BG, edgecolor=EMERALD, lw=0.75),
+        xy=(4, 88.65), xytext=(4.3, 66.0),
+        fontsize=6.7, fontweight="bold", color=EMERALD,
+        bbox=dict(boxstyle="round,pad=0.18", facecolor=MINT_BG, edgecolor=EMERALD, lw=0.75),
         arrowprops=dict(arrowstyle="->", color=EMERALD, lw=1.0),
         zorder=8,
     )
@@ -417,10 +422,10 @@ def plot_fig7_disambiguation_and_selectors(base: dict, ext: dict, audit: dict, e
 
     # === Panel (b): Selector Outlier-Trap Ablation (K=64, noise) ===
     sel_specs = [
-        ("Random", ext[("xyz_local", "metric_xyz", "random", "noise", 64)][0], ext[("tri_ppf_local", "metric_xyz", "random", "noise", 64)][0], False),
-        ("Raw FPS", ext[("xyz_local", "metric_xyz", "raw_fps", "noise", 64)][0], ext[("tri_ppf_local", "metric_xyz", "raw_fps", "noise", 64)][0], True),
-        ("SOR+FPS", ext[("xyz_local", "metric_xyz", "sor_fps", "noise", 64)][0], ext[("tri_ppf_local", "metric_xyz", "sor_fps", "noise", 64)][0], False),
-        ("CC+FPS", base[("xyz_local", "noise", 64)][0], base[("tri_ppf_local", "noise", 64)][0], False),
+        ("Rand", ext[("xyz_local", "metric_xyz", "random", "noise", 64)][0], ext[("tri_ppf_local", "metric_xyz", "random", "noise", 64)][0], False),
+        ("Raw\nFPS", ext[("xyz_local", "metric_xyz", "raw_fps", "noise", 64)][0], ext[("tri_ppf_local", "metric_xyz", "raw_fps", "noise", 64)][0], True),
+        ("SOR+\nFPS", ext[("xyz_local", "metric_xyz", "sor_fps", "noise", 64)][0], ext[("tri_ppf_local", "metric_xyz", "sor_fps", "noise", 64)][0], False),
+        ("CC+\nFPS", base[("xyz_local", "noise", 64)][0], base[("tri_ppf_local", "noise", 64)][0], False),
     ]
     xb = np.arange(len(sel_specs))
     w = 0.36
@@ -434,16 +439,16 @@ def plot_fig7_disambiguation_and_selectors(base: dict, ext: dict, audit: dict, e
     ax2.text(0.02, peak_c + 1.5, f"+Voronoi cell: {peak_c:.1f}%", fontsize=6.8, fontweight="bold", color=GOLD)
 
     for i, s in enumerate(sel_specs):
-        ax2.text(i + w / 2, s[2] + 1.1, f"{s[2]:.1f}", ha="center", va="bottom", fontsize=7.1,
+        ax2.text(i + w / 2, s[2] + 1.0, f"{s[2]:.1f}", ha="center", va="bottom", fontsize=7.0,
                  fontweight="bold", color=CRIMSON if s[3] else EMERALD)
     ax2.annotate(
-        "−3.9 pp\nTrap", xy=(1 + w / 2, 56.42), xytext=(1.0, 35.0), ha="center",
-        fontsize=6.9, fontweight="bold", color=CRIMSON,
-        bbox=dict(boxstyle="round,pad=0.16", facecolor="#FDEDEC", edgecolor=CRIMSON, lw=0.7),
-        arrowprops=dict(arrowstyle="->", color=CRIMSON, lw=1.0), zorder=7,
+        "−3.9 pp Trap", xy=(1 + w / 2, 60.5), xytext=(1.05, 69.5), ha="center",
+        fontsize=6.6, fontweight="bold", color=CRIMSON,
+        bbox=dict(boxstyle="round,pad=0.15", facecolor="#FDEDEC", edgecolor=CRIMSON, lw=0.7),
+        arrowprops=dict(arrowstyle="->", color=CRIMSON, lw=0.95), zorder=7,
     )
     ax2.set_xticks(xb)
-    ax2.set_xticklabels([s[0] for s in sel_specs], fontsize=7.4)
+    ax2.set_xticklabels([s[0] for s in sel_specs], fontsize=7.4, linespacing=0.95)
     ax2.set_ylim(25, 86)
     ax2.set_xlabel("Point Selector ($K = 64$)")
     ax2.set_ylabel("Test Macro (%)")

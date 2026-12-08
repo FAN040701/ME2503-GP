@@ -663,8 +663,8 @@ def build_fig1_intro_teaser(
     # === Panel (a) Left-Top: GPT Image Hero + 3 Real T-LESS Visual Tiles ===
     _add_box(slide, 0.05, 0.05, 4.06, 2.34, fill=C_CARD_NEUTRAL, border=C_BORDER_LIGHT, lw_pt=0.95)
     _add_label(
-        slide, 0.12, 0.08, 3.94, 0.21,
-        "(a) 64× Compression & Dual Sufficiency (Recognition vs. Disambiguation)",
+        slide, 0.12, 0.08, 3.94, 0.20,
+        "(a) 64× Compression & Dual Sufficiency",
         size_pt=9.4, bold=True, color=C_SLATE_DARK, align=PP_ALIGN.LEFT,
     )
 
@@ -858,12 +858,12 @@ def build_fig2_method_overview(
     if geo_src.is_file():
         geo_trim = _trim_white_border_image(geo_src, tmp_dir / "f2_9d_trim.png", thresh=248, pad_px=4)
         gx, gy, gw, gh = _add_picture_fit(slide, geo_trim, 2.43, 0.62, 1.24, 1.18)
-        # Clean minimalist vector math annotations right next to spheres/normal tips (no visual clutter!)
+        # Clean minimalist vector math annotations in clear white space beside spheres/arrow tips
         _add_label(slide, gx + gw * 0.42, gy + gh * 0.56, 0.18, 0.15, "o", size_pt=8.4, bold=True, italic=True, color=C_NAVY)
-        _add_sub_label(slide, gx + gw * 0.17, gy + gh * 0.34, 0.22, 0.16, "p", "i", size_pt=8.2, color=C_EMERALD)
-        _add_sub_label(slide, gx + gw * 0.72, gy + gh * 0.36, 0.22, 0.16, "p", "j", size_pt=8.2, color=C_CORAL)
-        _add_sub_label(slide, gx + gw * 0.20, gy + gh * 0.04, 0.22, 0.16, "n", "i", size_pt=8.2, color=C_EMERALD)
-        _add_sub_label(slide, gx + gw * 0.77, gy + gh * 0.12, 0.22, 0.16, "n", "j", size_pt=8.2, color=C_EMERALD)
+        _add_sub_label(slide, gx + gw * 0.14, gy + gh * 0.36, 0.22, 0.16, "p", "i", size_pt=8.2, color=C_EMERALD)
+        _add_sub_label(slide, gx + gw * 0.72, gy + gh * 0.37, 0.22, 0.16, "p", "j", size_pt=8.2, color=C_CORAL)
+        _add_sub_label(slide, gx + gw * 0.12, gy + gh * 0.04, 0.22, 0.16, "n", "i", size_pt=8.2, color=C_EMERALD)
+        _add_sub_label(slide, gx + gw * 0.80, gy + gh * 0.08, 0.22, 0.16, "n", "j", size_pt=8.2, color=C_EMERALD)
 
     # Right side of Stage II Top: Crisp rendered STIX math equations
     eq1_png = _render_latex_math_png(
@@ -874,14 +874,14 @@ def build_fig2_method_overview(
         r"$\mathbf{f}^{\mathrm{ppf}}_{ij} = [|n_i\!\cdot\!n_j|,\, |n_i\!\cdot\!u_{ij}|,\, |n_j\!\cdot\!u_{ij}|]$",
         tmp_dir / "f2_eq2.png", fontsize=11.0, color=HEX_EMERALD,
     )
-    _add_label(slide, 3.69, 0.64, 1.08, 0.16, "6D Triangle (Metric mm)", size_pt=7.7, bold=True, color=C_NAVY, align=PP_ALIGN.LEFT)
-    _add_picture_fit(slide, eq1_png, 3.68, 0.81, 1.10, 0.30)
-    _add_label(slide, 3.69, 1.14, 1.08, 0.16, "3D Unsigned 12-NN PCA", size_pt=7.7, bold=True, color=C_EMERALD, align=PP_ALIGN.LEFT)
-    _add_picture_fit(slide, eq2_png, 3.68, 1.31, 1.10, 0.30)
-    _add_label(slide, 3.69, 1.63, 1.08, 0.16, "9D Edge · Zero Sign Flip", size_pt=7.5, bold=True, color=C_SLATE_MID, align=PP_ALIGN.LEFT)
+    _add_label(slide, 3.66, 0.65, 1.13, 0.16, "6D Metric Triangle", size_pt=7.8, bold=True, color=C_NAVY, align=PP_ALIGN.LEFT)
+    _add_picture_fit(slide, eq1_png, 3.66, 0.82, 1.12, 0.30)
+    _add_label(slide, 3.66, 1.16, 1.13, 0.16, "3D Unsigned 12-NN", size_pt=7.8, bold=True, color=C_EMERALD, align=PP_ALIGN.LEFT)
+    _add_picture_fit(slide, eq2_png, 3.66, 1.33, 1.12, 0.30)
+    _add_label(slide, 3.66, 1.64, 1.13, 0.16, "Zero Sign Ambiguity", size_pt=7.5, bold=True, color=C_SLATE_MID, align=PP_ALIGN.LEFT)
 
     _add_box(slide, 2.46, 1.85, 2.28, 0.21, fill=C_MINT_BG, border=C_EMERALD, lw_pt=0.8)
-    _add_label(slide, 2.48, 1.85, 2.24, 0.21, "Exact SO(3) Invariant (100.0%) · +5.94 pp vs. XYZ", size_pt=7.9, bold=True, color=C_EMERALD)
+    _add_label(slide, 2.48, 1.85, 2.24, 0.21, "Exact SO(3) (100%) · +5.94 pp vs. XYZ", size_pt=7.9, bold=True, color=C_EMERALD)
 
     # Stage II Bottom: Sleek Compact EdgeConv Visual Block Diagram (Zero Wordy Boxes!)
     _add_box(slide, 2.39, 2.17, 2.42, 0.95, fill=C_WHITE, border=C_NAVY, lw_pt=1.05)
@@ -900,7 +900,7 @@ def build_fig2_method_overview(
     for ax_x in (2.92, 3.56, 4.12):
         _add_right_arrow(slide, ax_x, 2.57, w=0.08, h=0.08, color=C_SLATE_MUTED)
 
-    _add_label(slide, 2.45, 2.88, 2.30, 0.20, f"76.99% Macro · 0.033 ms/inst · 7.3× Smaller than DGCNN", size_pt=7.7, bold=True, color=C_ROYAL)
+    _add_label(slide, 2.45, 2.88, 2.30, 0.20, f"76.99% Macro · 0.033 ms · 7.3× Smaller", size_pt=7.9, bold=True, color=C_ROYAL)
 
     # === STAGE III: GPT Image CGES CAD Cutaway + Submodular Eq + Dual Split ===
     _add_box(slide, 5.13, 0.39, 1.94, 1.72, fill=C_WHITE, border=C_EMERALD, lw_pt=1.1)
@@ -967,11 +967,11 @@ def build_fig3_lightweight_showcase(
         ("RGB + Mask", C_SLATE_DARK),
         ("CAD Pose", C_NAVY),
         ("2,048 (24.6 KB)", C_SLATE_MID),
-        ("64 + 9D ★ (384 B)", C_EMERALD),
+        ("64 + 9D (384 B)", C_EMERALD),
         ("16 (192 B)", C_AMBER),
     ]
     for cx, (ch, ccol) in zip(col_xs, col_hdrs):
-        _add_label(slide, cx - 0.04, 0.34, 0.85, 0.19, ch, size_pt=7.9, bold=True, color=ccol)
+        _add_label(slide, cx - 0.05, 0.34, 0.87, 0.19, ch, size_pt=7.8, bold=True, color=ccol)
 
     # Choose 3 maximally visually distinct iconic parts: Obj 25 (switch box), Obj 18 (cylindrical flange), Obj 29 (stepped box)
     prog = cases["lightweight_progression"]  # [Obj25, Obj27, Obj18, Obj29]
@@ -1131,12 +1131,12 @@ def build_fig4_qualitative_diagnostics(
     _add_picture_fit(slide, eq_snr, 2.52, 1.82, 0.96, 0.22)
 
     _add_label(slide, 0.22, 2.04, 1.46, 0.16, f"K = 64: {snr64:.1f}% (Coherent)", size_pt=8.0, bold=True, color=C_EMERALD)
-    _add_framed_tile(slide, snr_occ["snr64"], 0.38, 2.22, 1.14, 1.02, border=C_EMERALD, lw_pt=1.35)
-    _add_label(slide, 0.22, 3.26, 1.46, 0.17, "Wide 12-NN physical span", size_pt=7.7, bold=True, color=C_SLATE_MID)
+    _add_framed_tile(slide, snr_occ["snr64"], 0.41, 2.21, 1.08, 0.96, border=C_EMERALD, lw_pt=1.35)
+    _add_label(slide, 0.22, 3.22, 1.46, 0.18, "Wide 12-NN physical span", size_pt=7.7, bold=True, color=C_SLATE_MID)
 
     _add_label(slide, 1.90, 2.04, 1.56, 0.16, f"K = 512: {snr512:.1f}% (−18.1 pp)", size_pt=8.0, bold=True, color=C_CORAL)
-    _add_framed_tile(slide, snr_occ["snr512"], 2.08, 2.22, 1.14, 1.02, border=C_CORAL, lw_pt=1.35)
-    _add_label(slide, 1.90, 3.26, 1.56, 0.17, "Tiny span → spiky flip", size_pt=7.7, bold=True, color=C_CORAL)
+    _add_framed_tile(slide, snr_occ["snr512"], 2.11, 2.21, 1.08, 0.96, border=C_CORAL, lw_pt=1.35)
+    _add_label(slide, 1.90, 3.22, 1.56, 0.18, "Tiny span → spiky flip", size_pt=7.7, bold=True, color=C_CORAL)
 
     # === (d) Bottom-Right: Real Heavy Single-View Occlusion Failure ===
     occ = cases["occlusion_failure"]
@@ -1146,12 +1146,12 @@ def build_fig4_qualitative_diagnostics(
         size_pt=9.1, bold=True, color=C_CRIMSON, align=PP_ALIGN.LEFT,
     )
     _add_label(slide, 3.82, 2.04, 1.44, 0.16, f"Cluttered Scene ({occ['visib']*100:.0f}% vis)", size_pt=8.0, bold=True, color=C_SLATE_DARK)
-    _add_framed_tile(slide, snr_occ["occ_rgb"], 3.96, 2.22, 1.14, 1.02, border=C_CORAL, lw_pt=1.15)
+    _add_framed_tile(slide, snr_occ["occ_rgb"], 3.99, 2.21, 1.08, 0.96, border=C_CORAL, lw_pt=1.15)
     _add_label(slide, 5.46, 2.04, 1.56, 0.16, f"CAD vs. Sliver (Pred {occ['pred_obj']:02d} ✗)", size_pt=8.0, bold=True, color=C_CORAL)
-    _add_framed_tile(slide, snr_occ["occ_3d"], 5.66, 2.22, 1.14, 1.02, border=C_CORAL, lw_pt=1.25)
+    _add_framed_tile(slide, snr_occ["occ_3d"], 5.69, 2.21, 1.08, 0.96, border=C_CORAL, lw_pt=1.25)
 
-    _add_box(slide, 3.78, 3.26, 3.22, 0.18, fill=C_ROSE_BG, border=C_CORAL, lw_pt=0.75)
-    _add_label(slide, 3.80, 3.26, 3.18, 0.18, f"Visibility Cliff: vis ≥ 0.90 ({occ_hi:.1f}% OA) → vis < 0.50 ({occ_lo:.1f}% OA)",
+    _add_box(slide, 3.78, 3.23, 3.22, 0.19, fill=C_ROSE_BG, border=C_CORAL, lw_pt=0.75)
+    _add_label(slide, 3.80, 3.23, 3.18, 0.19, f"Visibility Cliff: vis ≥ 0.90 ({occ_hi:.1f}% OA) → vis < 0.50 ({occ_lo:.1f}% OA)",
                size_pt=7.6, bold=True, color=C_CRIMSON)
 
     out_pptx = ppt_dir / "fig4_qualitative_diagnostics.pptx"
