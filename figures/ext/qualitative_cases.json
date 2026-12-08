@@ -1,0 +1,135 @@
+{
+  "lightweight_progression": [
+    129,
+    982,
+    1268,
+    54
+  ],
+  "outlier_traps": [
+    {
+      "idx": 3959,
+      "obj_id": 26,
+      "n_raw_fps_outliers": 22,
+      "n_far_outliers_28mm": 22,
+      "max_outlier_mm": 102.5,
+      "raw_fps_pred_obj": 25,
+      "cc_fps_pred_obj": 26
+    },
+    {
+      "idx": 1642,
+      "obj_id": 22,
+      "n_raw_fps_outliers": 21,
+      "n_far_outliers_28mm": 21,
+      "max_outlier_mm": 70.5,
+      "raw_fps_pred_obj": 24,
+      "cc_fps_pred_obj": 22
+    }
+  ],
+  "paradox_cases": [
+    {
+      "idx": 694,
+      "true_obj": 26,
+      "sister_obj": 25,
+      "visib": 0.999,
+      "cc64_q95_to_sister_mm": 3.83,
+      "cc64_max_to_sister_mm": 7.67,
+      "grad8_max_to_sister_mm": 2.31,
+      "cges8_max_to_sister_mm": 7.67,
+      "cges_rem_k4": 0,
+      "cges_rem_k8": 0,
+      "cges_ord": [
+        0,
+        119,
+        2,
+        371,
+        318,
+        68,
+        197,
+        367,
+        312,
+        22,
+        326,
+        77,
+        442,
+        5,
+        100,
+        417
+      ],
+      "grad_ord": [
+        351,
+        313,
+        216,
+        501,
+        227,
+        39,
+        322,
+        197,
+        439,
+        401,
+        356,
+        431,
+        162,
+        15,
+        291,
+        163
+      ]
+    },
+    {
+      "idx": 1601,
+      "true_obj": 1,
+      "sister_obj": 2,
+      "visib": 1.0,
+      "cc64_q95_to_sister_mm": 3.31,
+      "cc64_max_to_sister_mm": 6.57,
+      "grad8_max_to_sister_mm": 1.92,
+      "cges8_max_to_sister_mm": 6.57,
+      "cges_rem_k4": 0,
+      "cges_rem_k8": 0,
+      "cges_ord": [
+        56,
+        434,
+        1,
+        25,
+        194,
+        152,
+        404,
+        392,
+        508,
+        78,
+        283,
+        18,
+        405,
+        229,
+        325,
+        186
+      ],
+      "grad_ord": [
+        248,
+        22,
+        141,
+        378,
+        37,
+        79,
+        30,
+        211,
+        124,
+        229,
+        292,
+        441,
+        382,
+        140,
+        226,
+        420
+      ]
+    }
+  ],
+  "occlusion_failure": {
+    "idx": 3703,
+    "true_obj": 22,
+    "pred_obj": 14,
+    "visib": 0.341
+  },
+  "hero_idx": 982,
+  "ladder_idx": 1268,
+  "snr_idx": 54
+}
