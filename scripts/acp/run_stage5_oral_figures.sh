@@ -15,7 +15,7 @@ PKG_DIR="/mnt/afs/260010004/tmp/deliverables_pkgs"
 export ME2503_DATA_ROOT="/mnt/afs/260010004/dataset/tless_me2503"
 export ME2503_RUN_ROOT="/mnt/afs/260010004/data/me2503_runs"
 
-AOSS_OUT="/mnt/data/tmp/me2503_gp/stage6_oral_v2"
+AOSS_OUT="/mnt/data/tmp/me2503_gp/stage6_oral_v2b"
 mkdir -p "${AOSS_OUT}/ppt" "${PKG_DIR}"
 LOG="${AOSS_OUT}/build.log"
 exec > >(tee "${LOG}") 2>&1

@@ -232,6 +232,19 @@ def _set_run_font_xml(run: Any, font_name: str, size_pt: float, bold: bool, ital
         rPr.append(el)
 
 
+def _strip_shape_shadow(shp: Any) -> None:
+    """Disable PowerPoint/LibreOffice default theme drop-shadows for crisp flat vector output."""
+    shp.shadow.inherit = False
+    el = shp._element
+    for eff_ref in el.findall(".//{http://schemas.openxmlformats.org/drawingml/2006/main}effectRef"):
+        eff_ref.set("idx", "0")
+    spPr = getattr(el, "spPr", None)
+    if spPr is not None:
+        for old in spPr.findall("{http://schemas.openxmlformats.org/drawingml/2006/main}effectLst"):
+            spPr.remove(old)
+        spPr.append(OxmlElement("a:effectLst"))
+
+
 def _new_open_canvas(width_in: float, height_in: float, title: str) -> Tuple[Presentation, Any]:
     prs = Presentation()
     prs.slide_width = Inches(width_in)
@@ -243,7 +256,7 @@ def _new_open_canvas(width_in: float, height_in: float, title: str) -> Tuple[Pre
     bg.fill.solid()
     bg.fill.fore_color.rgb = C_WHITE
     bg.line.fill.background()
-    bg.shadow.inherit = False
+    _strip_shape_shadow(bg)
     return prs, slide
 
 
@@ -277,7 +290,7 @@ def _add_wash(
         shp.line.width = Pt(lw_pt)
         if dash:
             shp.line.dash_style = MSO_LINE_DASH_STYLE.DASH
-    shp.shadow.inherit = False
+    _strip_shape_shadow(shp)
     return shp
 
 
@@ -299,7 +312,7 @@ def _add_hairline_connector(
     conn.line.width = Pt(lw_pt)
     if dash:
         conn.line.dash_style = MSO_LINE_DASH_STYLE.DASH
-    conn.shadow.inherit = False
+    _strip_shape_shadow(conn)
     if arrow_end:
         ln = conn.line._get_or_add_ln()
         tail = OxmlElement("a:tailEnd")
@@ -602,6 +615,15 @@ def _render_outlier_trap_tiles(ctx: TlessVisualContext, trap_info: Dict[str, Any
         set_ortho_bounds(ax, rad, pad=1.10)
 
     out["cc_fps"] = _render_square_tile(_draw_cc_fps, tmp_dir / "trap_cc_fps.png", bg_hex="#F2FDFB")
+
+    rad_in = float(np.linalg.norm(pts_in - c[None, :], axis=1).max())
+
+    def _draw_cc_tight(ax):
+        draw_depth_points(ax, pts_in, c, basis, size=3.5, color="#CCFBF1", alpha=0.55, zorder=2)
+        draw_depth_points(ax, pts_all[idx_cc], c, basis, size=44.0, color=HEX_MINT_BRIGHT, edgecolor="#FFFFFF", linewidth=0.6, zorder=7)
+        set_ortho_bounds(ax, rad_in, pad=1.12)
+
+    out["cc_fps_tight"] = _render_square_tile(_draw_cc_tight, tmp_dir / "trap_cc_fps_tight.png", bg_hex="#F2FDFB")
     return out
 
 
@@ -738,9 +760,9 @@ def build_fig1_intro_teaser(
     # Left authentic T-LESS input anchor (real RGB+Mask + real 2,048-pt depth cloud)
     hero_tiles = _render_part_stage_tiles(ctx, cases["hero_idx"], "f1_hero", tmp_dir)
     _add_wash(slide, 0.08, 0.28, 1.12, 1.70, fill=C_SKY_WASH, border=None, radius_adj=0.07)
-    _add_clean_tile(slide, hero_tiles["rgb"], 0.26, 0.34, 0.76, 0.70, border=C_DIVIDER, lw_pt=0.6)
-    _add_hairline_connector(slide, 0.64, 1.06, 0.64, 1.15, color=C_SKY, lw_pt=0.8)
-    _add_clean_tile(slide, hero_tiles["p2048"], 0.26, 1.17, 0.76, 0.64, border=C_DIVIDER, lw_pt=0.6)
+    _add_clean_tile(slide, hero_tiles["rgb"], 0.30, 0.33, 0.68, 0.68, border=C_DIVIDER, lw_pt=0.6)
+    _add_hairline_connector(slide, 0.64, 1.03, 0.64, 1.11, color=C_SKY, lw_pt=0.8)
+    _add_clean_tile(slide, hero_tiles["p2048"], 0.30, 1.13, 0.68, 0.68, border=C_DIVIDER, lw_pt=0.6)
     _add_label(slide, 0.10, 1.82, 1.08, 0.15, "Real RGB-D (24.6 KB)", size_pt=7.3, bold=True, color=C_SKY)
 
     # Center-Right Hero: Fresh High-Key Scandinavian 3D Illustration (tsg3d_v2_fig1_hero_g1.png)
@@ -748,15 +770,15 @@ def build_fig1_intro_teaser(
     hx, hy, hw, hh = 1.44, 0.28, 3.84, 1.60
     if hero_src.is_file():
         hero_trim = _trim_white_to_rgba(hero_src, tmp_dir / "f1_hero_v2.png", thresh=248, pad_px=6, make_transparent=False)
-        hx, hy, hw, hh = _add_picture_fit(slide, hero_trim, 1.38, 0.25, 4.02, 1.62)
+        hx, hy, hw, hh = _add_picture_fit(slide, hero_trim, 1.38, 0.25, 4.02, 1.60)
 
     # Delicate hairline arrow connecting real input -> 3D conceptual panorama (dynamically anchored!)
     _add_hairline_connector(slide, 1.22, 1.12, hx - 0.04, 1.12, color=C_SLATE, lw_pt=0.9)
 
-    # Crisp floating minimalist labels dynamically aligned beneath the 3 left-to-mid stages (no boxes!)
-    _add_label(slide, hx + hw * 0.00, 1.84, hw * 0.25, 0.16, "2,048 Noisy Pts", size_pt=7.5, bold=True, color=C_SKY)
-    _add_label(slide, hx + hw * 0.25, 1.84, hw * 0.24, 0.16, "SOR+CC+FPS (64×)", size_pt=7.5, bold=True, color=C_MINT)
-    _add_label(slide, hx + hw * 0.49, 1.84, hw * 0.28, 0.16, "64 Pts + 9D (384 B)", size_pt=7.6, bold=True, color=C_MINT)
+    # Crisp single-line floating labels dynamically centered beneath the 3 left-to-mid stages (ZERO wrapping!)
+    _add_label(slide, hx + hw * 0.12 - 0.50, 1.84, 1.00, 0.16, "2,048 Noisy Pts", size_pt=7.4, bold=True, color=C_SKY)
+    _add_label(slide, hx + hw * 0.38 - 0.58, 1.84, 1.16, 0.16, "SOR+CC+FPS (64×)", size_pt=7.4, bold=True, color=C_MINT)
+    _add_label(slide, hx + hw * 0.63 - 0.56, 1.84, 1.12, 0.16, "64 Pts + 9D (384 B)", size_pt=7.4, bold=True, color=C_MINT)
 
     # Far-Right Clean Callout Chips dynamically anchored right beside the two output switch boxes
     chip_x = max(hx + hw + 0.16, 5.46)
@@ -792,17 +814,17 @@ def build_fig1_intro_teaser(
     lad_tiles = _render_ladder_tiles(ctx, cases["ladder_idx"], tmp_dir)
 
     card_specs = [
-        (0.08, C_MIST, None, 0.0, lad_tiles["l1"], "L1 · 2D Silhouette", f"{acc_u:.1f}%", "Zero depth (z=0)", C_SLATE),
-        (1.90, C_SKY_WASH, None, 0.0, lad_tiles["l2"], "L2 · Scale-Free 3D", f"{acc_sf:.1f}%", "Unit sphere (r=1)", C_SKY),
+        (0.08, C_MIST, None, 0.0, lad_tiles["l1"], "L1 · 2D Mask", f"{acc_u:.1f}%", "Zero depth (z=0)", C_SLATE),
+        (1.90, C_SKY_WASH, None, 0.0, lad_tiles["l2"], "L2 · Unit 3D", f"{acc_sf:.1f}%", "Scale-free (r=1)", C_SKY),
         (3.72, C_LAV_WASH, None, 0.0, lad_tiles["l3"], "L3 · Metric 3D", f"{acc_xyz:.1f}%", "Physical mm scale", C_LAV),
-        (5.54, C_MINT_WASH, C_MINT_BRIGHT, 0.85, lad_tiles["l4"], "L4 · TSG-3D (Ours)", f"{acc_geo:.1f}%", "9D SO(3) · 384 B", C_MINT),
+        (5.54, C_MINT_WASH, C_MINT_BRIGHT, 0.85, lad_tiles["l4"], "L4 · TSG-3D", f"{acc_geo:.1f}%", "9D SO(3) · 384 B", C_MINT),
     ]
     for cx, bg_c, bd_c, lw_b, im_p, t1, t2, t3, fg_c in card_specs:
         _add_wash(slide, cx, 2.31, 1.58, 0.83, fill=bg_c, border=bd_c, lw_pt=lw_b, radius_adj=0.08)
-        _add_picture_fit(slide, im_p, cx + 0.06, 2.38, 0.68, 0.68)
-        _add_label(slide, cx + 0.74, 2.36, 0.82, 0.19, t1, size_pt=7.5, bold=True, color=fg_c, align=PP_ALIGN.LEFT)
-        _add_label(slide, cx + 0.74, 2.55, 0.82, 0.27, t2, size_pt=11.0, bold=True, color=fg_c, align=PP_ALIGN.LEFT)
-        _add_label(slide, cx + 0.74, 2.86, 0.82, 0.22, t3, size_pt=7.1, bold=False, color=C_SLATE, align=PP_ALIGN.LEFT)
+        _add_picture_fit(slide, im_p, cx + 0.05, 2.40, 0.64, 0.64)
+        _add_label(slide, cx + 0.70, 2.37, 0.85, 0.18, t1, size_pt=7.5, bold=True, color=fg_c, align=PP_ALIGN.LEFT)
+        _add_label(slide, cx + 0.70, 2.57, 0.85, 0.26, t2, size_pt=11.2, bold=True, color=fg_c, align=PP_ALIGN.LEFT)
+        _add_label(slide, cx + 0.70, 2.88, 0.85, 0.19, t3, size_pt=7.1, bold=False, color=C_SLATE, align=PP_ALIGN.LEFT)
 
     jumps = [
         (1.67, 1.89, f"+{acc_sf - acc_u:.1f}", C_SKY),
@@ -856,7 +878,7 @@ def build_fig2_method_overview(
 
     _add_clean_tile(slide, trap0["rgb"], 0.14, 0.36, 0.56, 0.56, border=C_DIVIDER, lw_pt=0.6)
     _add_hairline_connector(slide, 0.72, 0.64, 0.88, 0.64, color=C_SKY, lw_pt=0.8)
-    _add_clean_tile(slide, trap0["cc_fps"], 0.90, 0.36, 0.56, 0.56, border=C_MINT_BRIGHT, lw_pt=0.75)
+    _add_clean_tile(slide, trap0["cc_fps_tight"], 0.90, 0.36, 0.56, 0.56, border=C_MINT_BRIGHT, lw_pt=0.75)
     _add_label(slide, 0.10, 0.96, 1.40, 0.28, "SOR+CC+FPS\n24.6 KB → 384 B (64×)", size_pt=7.5, bold=True, color=C_SKY, line_spacing=1.08)
 
     _add_hairline_connector(slide, 0.24, 1.30, 1.36, 1.30, color=C_DIVIDER, lw_pt=0.6, arrow_end=False)
@@ -869,9 +891,9 @@ def build_fig2_method_overview(
         geo_rgba = _trim_white_to_rgba(geo_src, tmp_dir / "f2_9d_v2_rgba.png", thresh=247, pad_px=4, make_transparent=True)
         gx, gy, gw, gh = _add_picture_fit(slide, geo_rgba, 1.88, 0.32, 1.86, 1.28)
         _add_label(slide, gx + gw * 0.44, gy + gh * 0.56, 0.18, 0.15, "o", size_pt=8.4, bold=True, italic=True, color=C_SKY)
-        _add_sub_label(slide, gx + gw * 0.12, gy + gh * 0.39, 0.22, 0.15, "p", "i", size_pt=8.2, color=C_MINT)
+        _add_sub_label(slide, gx + gw * 0.11, gy + gh * 0.43, 0.22, 0.15, "p", "i", size_pt=8.2, color=C_MINT)
         _add_sub_label(slide, gx + gw * 0.76, gy + gh * 0.38, 0.22, 0.15, "p", "j", size_pt=8.2, color=C_PEACH)
-        _add_sub_label(slide, gx + gw * 0.12, gy + gh * 0.08, 0.22, 0.15, "n", "i", size_pt=8.2, color=C_MINT)
+        _add_sub_label(slide, gx + gw * 0.08, gy + gh * 0.07, 0.22, 0.15, "n", "i", size_pt=8.2, color=C_MINT)
         _add_sub_label(slide, gx + gw * 0.80, gy + gh * 0.09, 0.22, 0.15, "n", "j", size_pt=8.2, color=C_MINT)
 
     eq1 = _render_transparent_math_png(
@@ -1042,7 +1064,7 @@ def build_fig3_lightweight_showcase(
     m_cols = ["#93C5FD", HEX_MINT_BRIGHT, "#FCD34D"]
     x2 = np.arange(len(m_lbls))
     ax2.bar(x2, m_acc, width=0.55, color=m_cols, edgecolor="none", zorder=3)
-    ax2.set_ylim(50, 86)
+    ax2.set_ylim(50, 91)
     ax2.set_xticks(x2)
     ax2.set_xticklabels(m_lbls, fontsize=7.5, fontweight="bold", color=HEX_INK)
     ax2.set_ylabel("Macro (%)", fontsize=7.7, fontweight="bold", color=HEX_INK)
@@ -1095,7 +1117,7 @@ def build_fig4_qualitative_diagnostics(
         (2.42, trap_t["cc_fps"], "SOR+CC+FPS", f"0/64 → Obj {trap['cc_fps_pred_obj']} (OK)", C_MINT, C_MINT_BRIGHT),
     ]:
         _add_label(slide, ax_x - 0.03, 0.25, 1.08, 0.16, t_top, size_pt=7.9, bold=True, color=col)
-        _add_clean_tile(slide, im_p, ax_x, 0.43, 1.00, 0.98, border=bd, lw_pt=0.85 if bd != C_DIVIDER else 0.55)
+        _add_clean_tile(slide, im_p, ax_x + 0.01, 0.43, 0.98, 0.98, border=bd, lw_pt=0.85 if bd != C_DIVIDER else 0.55)
         _add_label(slide, ax_x - 0.04, 1.43, 1.08, 0.16, t_bot, size_pt=7.4, bold=True, color=col)
 
     # === (b) Top-Right: 30-CAD Sister Paradox & CGES ===
@@ -1109,7 +1131,7 @@ def build_fig4_qualitative_diagnostics(
         (6.04, par_t["cges"], "CGES Top-8", f"{pcase['cges8_max_to_sister_mm']:.1f} mm · 0/29 Amb.", C_MINT, C_MINT_BRIGHT),
     ]:
         _add_label(slide, bx_x - 0.03, 0.25, 1.08, 0.16, t_top, size_pt=7.9, bold=True, color=col)
-        _add_clean_tile(slide, im_p, bx_x, 0.43, 1.00, 0.98, border=bd, lw_pt=0.85)
+        _add_clean_tile(slide, im_p, bx_x + 0.01, 0.43, 0.98, 0.98, border=bd, lw_pt=0.85)
         _add_label(slide, bx_x - 0.04, 1.43, 1.08, 0.16, t_bot, size_pt=7.4, bold=True, color=col)
 
     # === (c) Bottom-Left: Normal-SNR Law (sigma = 2 mm) ===
@@ -1119,22 +1141,22 @@ def build_fig4_qualitative_diagnostics(
     eq_snr = _render_transparent_math_png(r"$\delta\theta \propto \sigma\sqrt{K/k_n}$", tmp_dir / "f4v2_eq_snr.png", fontsize=10.2, color=HEX_SKY)
     _add_picture_fit(slide, eq_snr, 2.50, 1.69, 0.96, 0.21)
 
-    _add_label(slide, 0.24, 1.92, 1.44, 0.16, f"K = 64: {snr64:.1f}% (Coherent)", size_pt=7.9, bold=True, color=C_MINT)
-    _add_clean_tile(slide, snr_occ["snr64"], 0.42, 2.10, 1.08, 0.92, border=C_MINT_BRIGHT, lw_pt=0.85)
-    _add_label(slide, 0.24, 3.05, 1.44, 0.16, "Wide 12-NN physical span", size_pt=7.4, bold=False, color=C_SLATE)
+    _add_label(slide, 0.22, 1.92, 1.48, 0.16, f"K = 64: {snr64:.1f}% (Coherent)", size_pt=7.9, bold=True, color=C_MINT)
+    _add_clean_tile(slide, snr_occ["snr64"], 0.49, 2.10, 0.92, 0.92, border=C_MINT_BRIGHT, lw_pt=0.85)
+    _add_label(slide, 0.22, 3.05, 1.48, 0.16, "Wide 12-NN physical span", size_pt=7.4, bold=False, color=C_SLATE)
 
-    _add_label(slide, 1.90, 1.92, 1.54, 0.16, f"K = 512: {snr512:.1f}% (−18.1 pp)", size_pt=7.9, bold=True, color=C_PEACH)
-    _add_clean_tile(slide, snr_occ["snr512"], 2.12, 2.10, 1.08, 0.92, border=C_PEACH, lw_pt=0.85)
-    _add_label(slide, 1.90, 3.05, 1.54, 0.16, "Shrunk span → spiky flip", size_pt=7.4, bold=True, color=C_PEACH)
+    _add_label(slide, 1.90, 1.92, 1.56, 0.16, f"K = 512: {snr512:.1f}% (−18.1 pp)", size_pt=7.9, bold=True, color=C_PEACH)
+    _add_clean_tile(slide, snr_occ["snr512"], 2.22, 2.10, 0.92, 0.92, border=C_PEACH, lw_pt=0.85)
+    _add_label(slide, 1.90, 3.05, 1.56, 0.16, "Shrunk span → spiky flip", size_pt=7.4, bold=True, color=C_PEACH)
 
     # === (d) Bottom-Right: Heavy Single-View Occlusion ===
     occ = cases["occlusion_failure"]
     _add_label(slide, 3.70, 1.70, 3.42, 0.19, f"(d) Heavy Occlusion (Obj {occ['true_obj']:02d}, visib = {occ['visib']:.2f})",
                size_pt=9.0, bold=True, color=C_PEACH, align=PP_ALIGN.LEFT)
-    _add_label(slide, 3.84, 1.92, 1.40, 0.16, f"Cluttered Scene ({occ['visib']*100:.0f}% vis)", size_pt=7.9, bold=True, color=C_INK)
-    _add_clean_tile(slide, snr_occ["occ_rgb"], 4.00, 2.10, 1.08, 0.92, border=C_DIVIDER, lw_pt=0.65)
-    _add_label(slide, 5.48, 1.92, 1.54, 0.16, f"CAD vs. Sliver (Pred {occ['pred_obj']:02d})", size_pt=7.9, bold=True, color=C_PEACH)
-    _add_clean_tile(slide, snr_occ["occ_3d"], 5.70, 2.10, 1.08, 0.92, border=C_PEACH, lw_pt=0.85)
+    _add_label(slide, 3.84, 1.92, 1.44, 0.16, f"Cluttered Scene ({occ['visib']*100:.0f}% vis)", size_pt=7.9, bold=True, color=C_INK)
+    _add_clean_tile(slide, snr_occ["occ_rgb"], 4.10, 2.10, 0.92, 0.92, border=C_DIVIDER, lw_pt=0.65)
+    _add_label(slide, 5.48, 1.92, 1.56, 0.16, f"CAD vs. Sliver (Pred {occ['pred_obj']:02d})", size_pt=7.9, bold=True, color=C_PEACH)
+    _add_clean_tile(slide, snr_occ["occ_3d"], 5.80, 2.10, 0.92, 0.92, border=C_PEACH, lw_pt=0.85)
 
     _add_wash(slide, 3.82, 3.05, 3.16, 0.19, fill=C_PEACH_WASH, border=None, radius_adj=0.22)
     _add_label(slide, 3.84, 3.05, 3.12, 0.19, f"Visibility Cliff: vis ≥ 0.90 ({occ_hi:.1f}% OA) → vis < 0.50 ({occ_lo:.1f}% OA)",

@@ -177,9 +177,16 @@ def plot_fig5_ladder_and_density(base: dict, ext: dict, out_dir: Path) -> None:
     ax1.barh(y, means, xerr=sds, height=0.62, color=cols, edgecolor="none",
              error_kw=dict(ecolor=SLATE, elinewidth=0.9, capsize=2.0), zorder=4)
     for i, (_, (mv, sv), _, is_ours) in enumerate(rows):
-        ax1.text(mv + sv + 1.2, i, f"{mv:.1f}%", va="center", ha="left", fontsize=7.8,
-                 fontweight="bold" if is_ours else "normal",
-                 color=MINT if is_ours else SLATE, zorder=6)
+        if not is_ours and mv >= 68.0:
+            # Place inside right lip of long sky-blue bars so the 77.3% orange dashed ceiling stays unbroken!
+            ax1.text(mv - 2.0, i, f"{mv:.1f}%", va="center", ha="right", fontsize=7.6,
+                     fontweight="bold", color="#FFFFFF", zorder=6)
+        elif is_ours:
+            ax1.text(max(mv + sv + 1.4, (dgcnn_geo[0] + 1.4 if dgcnn_geo else 0.0)), i, f"{mv:.1f}%",
+                     va="center", ha="left", fontsize=7.9, fontweight="bold", color=MINT, zorder=6)
+        else:
+            ax1.text(mv + sv + 1.2, i, f"{mv:.1f}%", va="center", ha="left", fontsize=7.7,
+                     fontweight="normal", color=SLATE, zorder=6)
 
     ax1.set_yticks(y)
     ax1.set_yticklabels([r[0] for r in rows], fontsize=7.8)
@@ -259,17 +266,17 @@ def plot_fig5_ladder_and_density(base: dict, ext: dict, out_dir: Path) -> None:
 
     ax2.annotate(
         "Peak K=64 (384 B)\n+2.3 pp > DGCNN-512",
-        xy=(64, 76.99), xytext=(155, 79.8),
-        fontsize=7.1, fontweight="bold", color=MINT,
+        xy=(64, 77.6), xytext=(620, 88.2), ha="right", va="top",
+        fontsize=6.9, fontweight="bold", color=MINT,
         bbox=dict(boxstyle="round,pad=0.22", facecolor=MINT_SOFT, edgecolor="#99F6E4", lw=0.8),
-        arrowprops=dict(arrowstyle="->", color=MINT_BRIGHT, lw=1.1, connectionstyle="arc3,rad=-0.12"),
+        arrowprops=dict(arrowstyle="->", color=MINT_BRIGHT, lw=1.1, connectionstyle="arc3,rad=-0.10"),
         zorder=8,
     )
     ax2.set_xscale("log", base=2)
     ax2.set_xticks([16, 32, 64, 128, 512])
     ax2.set_xticklabels(["16", "32", "64", "128", "512"])
     ax2.set_xlim(12, 720)
-    ax2.set_ylim(23, 87)
+    ax2.set_ylim(23, 91)
     ax2.set_xlabel("Point Budget $K$ (log$_2$)")
     ax2.set_ylabel("Test Macro Accuracy (%)")
     ax2.set_title("(b) Density Sufficiency Curve", pad=6)
@@ -296,9 +303,9 @@ def plot_fig6_cost_and_robustness(base: dict, ext: dict, cost: dict, stress: dic
     pts_pareto = [
         ("TSG-3D 64", ("tri_ppf_local", 64), base[("tri_ppf_local", "cell_noise", 64)][0], MINT_BRIGHT, "*", 135, (-18, 9)),
         ("TSG-3D 32", ("tri_ppf_local", 32), base[("tri_ppf_local", "cell_noise", 32)][0], "#5EEAD4", "o", 46, (6, -4)),
-        ("TSG-3D 512", ("tri_ppf_local", 512), ext[("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)][0], "#94A3B8", "o", 42, (-26, -14)),
-        ("DGCNN 512", ("dgcnn_xyz", 512), ext[("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)][0], HONEY, "D", 44, (-16, 8)),
-        ("DGCNN+Geo 64", ("dgcnn_tri_ppf", 64), base[("dgcnn_tri_ppf", "cell_noise", 64)][0], PEACH, "D", 44, (7, 2)),
+        ("TSG-3D 512", ("tri_ppf_local", 512), ext[("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)][0], "#94A3B8", "o", 42, (-26, -15)),
+        ("DGCNN 512", ("dgcnn_xyz", 512), ext[("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)][0], HONEY, "D", 44, (-16, -14)),
+        ("DGCNN+Geo 64", ("dgcnn_tri_ppf", 64), base[("dgcnn_tri_ppf", "cell_noise", 64)][0], PEACH, "D", 44, (7, 3)),
         ("PointNet++ 64", ("pointnet2_knn", 64), base[("pointnet2_knn", "noise", 64)][0], SKY_MID, "^", 44, (6, -4)),
         ("PointNet 64", ("pointnet_full", 64), base[("pointnet_full", "noise", 64)][0], "#CBD5E1", "v", 44, (6, -3)),
     ]
@@ -345,10 +352,10 @@ def plot_fig6_cost_and_robustness(base: dict, ext: dict, cost: dict, stress: dic
                  arrowprops=dict(arrowstyle="<->", color=PEACH, lw=1.3), zorder=7)
     ax2.annotate(
         "+18.1 pp\n@ 2 mm",
-        xy=(2.0, 47.0), xytext=(0.15, 21.0),
+        xy=(1.92, 56.4), xytext=(0.15, 22.0),
         fontsize=6.8, fontweight="bold", color=PEACH, va="center",
         bbox=dict(boxstyle="round,pad=0.20", facecolor=PEACH_SOFT, edgecolor="#FBB19F", lw=0.75),
-        arrowprops=dict(arrowstyle="->", color=PEACH, lw=1.0, connectionstyle="arc3,rad=-0.15"),
+        arrowprops=dict(arrowstyle="->", color=PEACH, lw=1.0, connectionstyle="arc3,rad=-0.16"),
         zorder=8,
     )
     ax2.set_xlim(-0.3, 10.4)
@@ -408,9 +415,9 @@ def plot_fig7_disambiguation_and_selectors(base: dict, ext: dict, audit: dict, e
                  markeredgewidth=0.5, label=lbl, zorder=6 if "cges" in sk else 4)
 
     ax1.annotate(
-        "k=4: 88.7% vs.\n10.9% Saliency",
-        xy=(4, 88.65), xytext=(4.3, 66.0),
-        fontsize=6.7, fontweight="bold", color=MINT,
+        "k=4: 88.7%\nvs. 10.9% Sal.",
+        xy=(4.1, 88.2), xytext=(4.2, 74.5), ha="left", va="center",
+        fontsize=6.6, fontweight="bold", color=MINT,
         bbox=dict(boxstyle="round,pad=0.20", facecolor=MINT_SOFT, edgecolor="#99F6E4", lw=0.75),
         arrowprops=dict(arrowstyle="->", color=MINT_BRIGHT, lw=1.0),
         zorder=8,
@@ -442,10 +449,10 @@ def plot_fig7_disambiguation_and_selectors(base: dict, ext: dict, audit: dict, e
     ax2.text(0.02, peak_c + 1.5, f"+Voronoi cell: {peak_c:.1f}%", fontsize=6.8, fontweight="bold", color=HONEY)
 
     for i, s in enumerate(sel_specs):
-        ax2.text(i + w / 2, s[2] + 1.0, f"{s[2]:.1f}", ha="center", va="bottom", fontsize=7.0,
-                 fontweight="bold", color=PEACH if s[3] else MINT)
+        ax2.text(i + w / 2, s[2] - 1.7, f"{s[2]:.1f}", ha="center", va="top", fontsize=6.7,
+                 fontweight="bold", color="#FFFFFF", zorder=6)
     ax2.annotate(
-        "−3.9 pp Trap", xy=(1 + w / 2, 60.5), xytext=(1.05, 69.5), ha="center",
+        "−3.9 pp Trap", xy=(1 + w / 2, 57.2), xytext=(1.12, 68.8), ha="center",
         fontsize=6.6, fontweight="bold", color=PEACH,
         bbox=dict(boxstyle="round,pad=0.18", facecolor=PEACH_SOFT, edgecolor="#FBB19F", lw=0.75),
         arrowprops=dict(arrowstyle="->", color=PEACH, lw=0.95), zorder=7,
@@ -472,7 +479,7 @@ def plot_fig7_disambiguation_and_selectors(base: dict, ext: dict, audit: dict, e
     ax3.set_yticks(yc)
     ax3.set_yticklabels(clbls, fontsize=7.6, fontweight="bold", color=INK)
     ax3.invert_yaxis()
-    ax3.set_xlim(0, max(gvals) * 1.30)
+    ax3.set_xlim(0, max(gvals) * 1.36)
     ax3.set_xlabel("9D Geo Gain vs. XYZ (pp)")
     ax3.set_title("(c) Top Per-Class Gains", pad=6)
 
