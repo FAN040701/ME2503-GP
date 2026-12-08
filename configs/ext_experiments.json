@@ -1,0 +1,98 @@
+{
+  "description": "TSG-3D modular extension panel on T-LESS (69 new controlled runs complementing the 69 core ME2503-GP runs).",
+  "epochs": 240,
+  "batch_size": 128,
+  "experiments": [
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "xyz_local", "budget": 16, "seed": 17},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "xyz_local", "budget": 16, "seed": 42},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "xyz_local", "budget": 16, "seed": 73},
+
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_local", "budget": 16, "seed": 17},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_local", "budget": 16, "seed": 42},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_local", "budget": 16, "seed": 73},
+
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "xyz_local", "budget": 512, "batch_size": 64, "seed": 17},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "xyz_local", "budget": 512, "batch_size": 64, "seed": 42},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "xyz_local", "budget": 512, "batch_size": 64, "seed": 73},
+
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "dgcnn_xyz", "budget": 512, "batch_size": 64, "seed": 17},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "dgcnn_xyz", "budget": 512, "batch_size": 64, "seed": 42},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "dgcnn_xyz", "budget": 512, "batch_size": 64, "seed": 73},
+
+    {"tier": "tier1", "group": "dense_ref_geo", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 512, "batch_size": 64, "seed": 17},
+    {"tier": "tier1", "group": "dense_ref_geo", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 512, "batch_size": 64, "seed": 42},
+    {"tier": "tier1", "group": "dense_ref_geo", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 512, "batch_size": 64, "seed": 73},
+
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "all_valid", "recipe": "noise", "model": "xyz_local", "budget": 2048, "batch_size": 64, "seed": 17},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "all_valid", "recipe": "noise", "model": "xyz_local", "budget": 2048, "batch_size": 64, "seed": 42},
+    {"tier": "tier1", "group": "dense_ref_xyz", "input_mode": "metric_xyz", "selector": "all_valid", "recipe": "noise", "model": "xyz_local", "budget": 2048, "batch_size": 64, "seed": 73},
+
+    {"tier": "tier2", "group": "dense_geo_2048", "input_mode": "metric_xyz", "selector": "all_valid", "recipe": "noise", "model": "tri_ppf_local", "budget": 2048, "batch_size": 32, "seed": 17},
+    {"tier": "tier2", "group": "dense_geo_2048", "input_mode": "metric_xyz", "selector": "all_valid", "recipe": "noise", "model": "tri_ppf_local", "budget": 2048, "batch_size": 32, "seed": 42},
+    {"tier": "tier2", "group": "dense_geo_2048", "input_mode": "metric_xyz", "selector": "all_valid", "recipe": "noise", "model": "tri_ppf_local", "budget": 2048, "batch_size": 32, "seed": 73},
+
+    {"tier": "tier1", "group": "k128_dip_diagnosis", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_large_local", "budget": 128, "seed": 17},
+    {"tier": "tier1", "group": "k128_dip_diagnosis", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_large_local", "budget": 128, "seed": 42},
+    {"tier": "tier1", "group": "k128_dip_diagnosis", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_large_local", "budget": 128, "seed": 73},
+
+    {"tier": "tier1", "group": "k128_dip_diagnosis", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise_full", "model": "tri_ppf_local", "budget": 128, "seed": 17},
+    {"tier": "tier1", "group": "k128_dip_diagnosis", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise_full", "model": "tri_ppf_local", "budget": 128, "seed": 42},
+    {"tier": "tier1", "group": "k128_dip_diagnosis", "input_mode": "metric_xyz", "selector": "cc_fps", "recipe": "cell_noise_full", "model": "tri_ppf_local", "budget": 128, "seed": 73},
+
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 32, "seed": 17},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 32, "seed": 42},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 32, "seed": 73},
+
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 64, "seed": 17},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 64, "seed": 42},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 128, "seed": 17},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 128, "seed": 42},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 128, "seed": 73},
+
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 512, "batch_size": 64, "seed": 17},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 512, "batch_size": 64, "seed": 42},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_norm", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 512, "batch_size": 64, "seed": 73},
+
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_ang", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 64, "seed": 17},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_ang", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 64, "seed": 42},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "u_ang", "selector": "uv_2dfps", "recipe": "u_rot2d_noise", "model": "xyz_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "metric_xyz", "selector": "uv_2dfps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 17},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "metric_xyz", "selector": "uv_2dfps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 42},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "metric_xyz", "selector": "uv_2dfps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "scale_free_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "xyz_local", "budget": 64, "seed": 17},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "scale_free_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "xyz_local", "budget": 64, "seed": 42},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "scale_free_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "xyz_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "scale_free_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_local", "budget": 64, "seed": 17},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "scale_free_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_local", "budget": 64, "seed": 42},
+    {"tier": "tier1", "group": "info_ladder_depth_scale", "input_mode": "scale_free_xyz", "selector": "cc_fps", "recipe": "cell_noise", "model": "tri_ppf_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "random", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 17},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "random", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 42},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "random", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "raw_fps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 17},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "raw_fps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 42},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "raw_fps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "sor_fps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 17},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "sor_fps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 42},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "sor_fps", "recipe": "noise", "model": "xyz_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "random", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 17},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "random", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 42},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "random", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "raw_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 17},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "raw_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 42},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "raw_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 73},
+
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "sor_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 17},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "sor_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 42},
+    {"tier": "tier2", "group": "selector_ablation", "input_mode": "metric_xyz", "selector": "sor_fps", "recipe": "noise", "model": "tri_ppf_local", "budget": 64, "seed": 73}
+  ]
+}

@@ -1,0 +1,170 @@
+{
+  "tri_ppf_local__metric_xyz__cc_fps__k64": {
+    "n_checkpoints": 3,
+    "input_mode": "metric_xyz",
+    "selector": "cc_fps",
+    "budget": 64,
+    "depth_noise_iso": {
+      "0.0": {
+        "macro_mean_pct": 77.0,
+        "macro_sd_pct": 0.07,
+        "oa_mean_pct": 75.4,
+        "agreement_pct": 100.0
+      },
+      "1.0": {
+        "macro_mean_pct": 75.54,
+        "macro_sd_pct": 0.11,
+        "oa_mean_pct": 73.52,
+        "agreement_pct": 86.09
+      },
+      "2.0": {
+        "macro_mean_pct": 64.94,
+        "macro_sd_pct": 0.69,
+        "oa_mean_pct": 61.44,
+        "agreement_pct": 70.16
+      },
+      "5.0": {
+        "macro_mean_pct": 26.26,
+        "macro_sd_pct": 0.98,
+        "oa_mean_pct": 24.01,
+        "agreement_pct": 30.46
+      },
+      "10.0": {
+        "macro_mean_pct": 12.11,
+        "macro_sd_pct": 0.48,
+        "oa_mean_pct": 11.22,
+        "agreement_pct": 14.61
+      },
+      "15.0": {
+        "macro_mean_pct": 6.91,
+        "macro_sd_pct": 0.38,
+        "oa_mean_pct": 5.87,
+        "agreement_pct": 6.86
+      },
+      "20.0": {
+        "macro_mean_pct": 4.93,
+        "macro_sd_pct": 0.84,
+        "oa_mean_pct": 3.73,
+        "agreement_pct": 4.38
+      }
+    },
+    "depth_noise_z": {
+      "0.0": {
+        "macro_mean_pct": 77.0,
+        "macro_sd_pct": 0.07,
+        "oa_mean_pct": 75.4,
+        "agreement_pct": 100.0
+      },
+      "1.0": {
+        "macro_mean_pct": 76.23,
+        "macro_sd_pct": 0.2,
+        "oa_mean_pct": 74.7,
+        "agreement_pct": 89.5
+      },
+      "2.0": {
+        "macro_mean_pct": 71.95,
+        "macro_sd_pct": 0.1,
+        "oa_mean_pct": 69.74,
+        "agreement_pct": 80.14
+      },
+      "5.0": {
+        "macro_mean_pct": 43.57,
+        "macro_sd_pct": 0.22,
+        "oa_mean_pct": 40.6,
+        "agreement_pct": 47.72
+      },
+      "10.0": {
+        "macro_mean_pct": 22.86,
+        "macro_sd_pct": 0.65,
+        "oa_mean_pct": 21.81,
+        "agreement_pct": 27.29
+      },
+      "15.0": {
+        "macro_mean_pct": 16.21,
+        "macro_sd_pct": 0.95,
+        "oa_mean_pct": 16.4,
+        "agreement_pct": 20.02
+      },
+      "20.0": {
+        "macro_mean_pct": 12.48,
+        "macro_sd_pct": 0.64,
+        "oa_mean_pct": 14.63,
+        "agreement_pct": 16.09
+      }
+    },
+    "point_dropout": {
+      "0.0": {
+        "macro_mean_pct": 77.0,
+        "macro_sd_pct": 0.07,
+        "oa_mean_pct": 75.4,
+        "agreement_pct": 100.0
+      },
+      "0.15": {
+        "macro_mean_pct": 73.47,
+        "macro_sd_pct": 0.26,
+        "oa_mean_pct": 71.81,
+        "agreement_pct": 83.76
+      },
+      "0.3": {
+        "macro_mean_pct": 67.42,
+        "macro_sd_pct": 0.74,
+        "oa_mean_pct": 65.84,
+        "agreement_pct": 74.92
+      },
+      "0.5": {
+        "macro_mean_pct": 46.33,
+        "macro_sd_pct": 1.14,
+        "oa_mean_pct": 45.03,
+        "agreement_pct": 52.19
+      }
+    },
+    "partial_occlusion": {
+      "0.0": {
+        "macro_mean_pct": 77.0,
+        "macro_sd_pct": 0.07,
+        "oa_mean_pct": 75.4,
+        "agreement_pct": 100.0
+      },
+      "0.2": {
+        "macro_mean_pct": 59.87,
+        "macro_sd_pct": 0.85,
+        "oa_mean_pct": 58.28,
+        "agreement_pct": 64.99
+      },
+      "0.35": {
+        "macro_mean_pct": 36.95,
+        "macro_sd_pct": 1.26,
+        "oa_mean_pct": 36.68,
+        "agreement_pct": 42.19
+      },
+      "0.5": {
+        "macro_mean_pct": 19.95,
+        "macro_sd_pct": 1.19,
+        "oa_mean_pct": 21.41,
+        "agreement_pct": 26.2
+      }
+    },
+    "rotation_so3": {
+      "macro_mean_pct": 77.0,
+      "agreement_pct": 99.99
+    },
+    "real_visibility": {
+      "lt_0.50": {
+        "n": 553,
+        "oa_mean_pct": 15.97
+      },
+      "0.50_0.75": {
+        "n": 882,
+        "oa_mean_pct": 47.51
+      },
+      "0.75_0.90": {
+        "n": 964,
+        "oa_mean_pct": 72.89
+      },
+      "ge_0.90": {
+        "n": 3999,
+        "oa_mean_pct": 90.37
+      }
+    }
+  }
+}
