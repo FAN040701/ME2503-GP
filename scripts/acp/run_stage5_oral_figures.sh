@@ -15,7 +15,7 @@ PKG_DIR="/mnt/afs/260010004/tmp/deliverables_pkgs"
 export ME2503_DATA_ROOT="/mnt/afs/260010004/dataset/tless_me2503"
 export ME2503_RUN_ROOT="/mnt/afs/260010004/data/me2503_runs"
 
-AOSS_OUT="/mnt/data/tmp/me2503_gp/stage5_oral_figures"
+AOSS_OUT="/mnt/data/tmp/me2503_gp/stage6_oral_v2"
 mkdir -p "${AOSS_OUT}/ppt" "${PKG_DIR}"
 LOG="${AOSS_OUT}/build.log"
 exec > >(tee "${LOG}") 2>&1
@@ -59,7 +59,7 @@ fc-list : family | grep -iE "Termes|STIX|Liberation Serif" | sort -u | head -n 1
 echo ">>> [3/4] Building 4 native PPTX Oral figures -> LibreOffice PDF -> white-cropped PDF + PNG"
 PYTHONPATH="${PKG_DIR}:${REPO}" "${PY}" -m me2503_gp.ext.build_oral_pptx_figures \
   --ext-dir "${REPO}/results/ext" \
-  --illus-dir "${REPO}/figures/oral/illustrations" \
+  --illus-dir "${REPO}/figures/oral/illustrations_v2" \
   --cases-json "${REPO}/figures/ext/qualitative_cases.json" \
   --out-dir "${AOSS_OUT}" \
   --setup-fontconfig

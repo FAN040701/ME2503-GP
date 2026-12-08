@@ -1,16 +1,22 @@
-"""Build native editable PowerPoint (.pptx) Oral figures for TSG-3D and convert via
-LibreOffice (`soffice --headless --convert-to pdf`) + tight white-margin cropping
-to publication-ready vector PDFs and 300-DPI PNG previews.
+"""Build original, airy, CVPR/NeurIPS Oral-grade PowerPoint (.pptx) figures for TSG-3D
+and convert via LibreOffice (`soffice --headless --convert-to pdf`) + lossless
+white-margin cropping to publication-ready vector PDFs and 300-DPI PNG previews.
 
-Produces 4 visual-first Oral figures at exact 1:1 double-column print width (7.20 in)
-with 100% serif typography (TeX Gyre Termes + STIXGeneral, 8.0-10.2 pt printed):
-  1. `fig1_intro_teaser.{pptx,pdf,png}`      -- GPT Image G1 hero + 3 real tiles + 6-axis radar
-  2. `fig2_method_overview.{pptx,pdf,png}`   -- 3-stage pipeline with GPT Image G1 9D & CGES art
-  3. `fig3_lightweight_showcase.{pptx,pdf,png}` -- Real 3-part compression filmstrip + footprint bars
-  4. `fig4_qualitative_diagnostics.{pptx,pdf,png}` -- 2x2 real visual proofs (Outlier/Paradox/SNR/Occ)
+Design Philosophy (distilled directly from VGGT [CVPR'25 Best Paper], VAR [NeurIPS'24
+Best Paper], 1000-Layer SSL RL [NeurIPS'25], BrickGPT [ICCV'25], and ViT Registers [ICLR'24]):
+  - Open pure-white canvas with soft whisper-pastel grouping washes (ZERO dark header bars,
+    ZERO nested box cages, ZERO chunky block chevrons)
+  - Fresh, luminous "Nordic Sky & Mint" palette: Sky-Cerulean (#3B82F6), Fresh Mint-Teal
+    (#0EA5A0), Luminous Coral-Peach (#EE6C4D), Soft Periwinkle (#7B6CF6), Honey-Gold (#E6A229)
+  - Refined 0.75-pt hairline connectors with crisp sleek vector arrowheads
+  - Transparent-background STIX equations seamlessly floating on pastel washes
+  - Uniform visual density across every region at exact 1:1 print width (7.20 in)
 
-Zero fabricated numbers: reads exclusively from authentic T-LESS arrays, CAD meshes,
-bundled/ext checkpoints, and verified summary JSON/CSV files.
+Generates 4 bespoke visual figures (`figures/oral/ppt/*.pptx` -> `figures/oral/*.{pdf,png}`):
+  1. `fig1_intro_teaser`         -- Borderless hero 3D panorama + 4-level real-part ladder strip
+  2. `fig2_method_overview`      -- 4-stream open-canvas pastel flow (Coverage -> 9D -> EdgeConv -> CGES)
+  3. `fig3_lightweight_showcase` -- Borderless museum gallery (3 parts x 5 scales) + open-spine bars
+  4. `fig4_qualitative_diagnostics` -- Clean hairline-divided 2x2 visual proof quad
 """
 from __future__ import annotations
 
@@ -20,7 +26,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib
 
@@ -33,10 +39,11 @@ from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.dml import MSO_LINE_DASH_STYLE
-from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Inches, Pt
+from scipy.ndimage import label as nd_label
 from scipy.spatial import cKDTree
 import torch
 
@@ -52,49 +59,55 @@ from me2503_gp.ext.make_qualitative_figs import (
     select_showcase_instances,
     set_ortho_bounds,
 )
+from me2503_gp.ext.selectors import build_projection_u, build_scale_free_p, extract_uv_rays
 
 # ---------------------------------------------------------------------------
-# Unified Oral Typography & Cohesive Palette (Aligned with DMM & CVPR/ICML Oral)
+# Fresh Luminous "Nordic Sky & Mint" Editorial Palette
 # ---------------------------------------------------------------------------
 SERIF_FONT = "TeX Gyre Termes"
 MATH_FONT = "STIXGeneral"
 
-C_NAVY = RGBColor(0x0B, 0x3C, 0x5D)
-C_ROYAL = RGBColor(0x0B, 0x5E, 0x6F)
-C_TEAL = RGBColor(0x0B, 0x6E, 0x69)
-C_EMERALD = RGBColor(0x0E, 0x62, 0x51)
-C_MINT_BG = RGBColor(0xE8, 0xF7, 0xF4)
-C_SKY_BG = RGBColor(0xEA, 0xF4, 0xFA)
-C_SKY_CARD = RGBColor(0xF3, 0xF9, 0xFC)
-C_AMBER = RGBColor(0xB9, 0x58, 0x08)
-C_AMBER_BG = RGBColor(0xFE, 0xF5, 0xE7)
-C_CRIMSON = RGBColor(0x9E, 0x2A, 0x2B)
-C_CORAL = RGBColor(0xC0, 0x39, 0x2B)
-C_ROSE_BG = RGBColor(0xFD, 0xED, 0xEC)
-C_GOLD = RGBColor(0xB7, 0x86, 0x0B)
-C_GOLD_BG = RGBColor(0xFE, 0xF9, 0xE7)
-C_PURPLE = RGBColor(0x6C, 0x5B, 0x7B)
-C_PURPLE_BG = RGBColor(0xF4, 0xF1, 0xF7)
-C_SLATE_DARK = RGBColor(0x1E, 0x29, 0x3B)
-C_SLATE_MID = RGBColor(0x47, 0x55, 0x69)
-C_SLATE_MUTED = RGBColor(0x64, 0x74, 0x8B)
-C_BORDER_LIGHT = RGBColor(0xCB, 0xD5, 0xE1)
-C_CARD_NEUTRAL = RGBColor(0xF8, 0xFA, 0xFC)
+# Foreground accents (luminous, crisp, never muddy)
+C_INK = RGBColor(0x23, 0x30, 0x42)        # Cool refined charcoal for titles
+C_SLATE = RGBColor(0x52, 0x62, 0x77)      # Soft slate for subtitles & arrows
+C_MUTED = RGBColor(0x7B, 0x8B, 0x9E)      # Subtle muted annotations
+C_DIVIDER = RGBColor(0xE2, 0xE8, 0xF0)    # Whisper silver hairline
+
+C_SKY = RGBColor(0x25, 0x63, 0xEB)        # Clear Cerulean Sky
+C_SKY_MID = RGBColor(0x60, 0xA5, 0xFA)
+C_SKY_WASH = RGBColor(0xF1, 0xF7, 0xFF)   # Whisper Sky grouping wash
+C_SKY_PILL = RGBColor(0xDC, 0xEC, 0xFE)
+
+C_MINT = RGBColor(0x0D, 0x94, 0x88)       # Fresh Ocean-Mint (Hero)
+C_MINT_BRIGHT = RGBColor(0x14, 0xB8, 0xA6)
+C_MINT_WASH = RGBColor(0xEC, 0xFC, 0xF9)  # Whisper Mint grouping wash
+C_MINT_PILL = RGBColor(0xD1, 0xFA, 0xF2)
+
+C_LAV = RGBColor(0x6D, 0x5B, 0xE8)        # Soft Periwinkle-Lavender
+C_LAV_WASH = RGBColor(0xF4, 0xF2, 0xFF)
+C_LAV_PILL = RGBColor(0xE4, 0xDF, 0xFF)
+
+C_PEACH = RGBColor(0xE0, 0x5A, 0x47)      # Fresh Luminous Coral-Peach
+C_PEACH_WASH = RGBColor(0xFF, 0xF5, 0xF2)
+C_PEACH_PILL = RGBColor(0xFE, 0xE2, 0xDC)
+
+C_HONEY = RGBColor(0xC9, 0x82, 0x12)      # Warm Honey-Amber
+C_HONEY_WASH = RGBColor(0xFF, 0xFA, 0xEB)
+C_HONEY_PILL = RGBColor(0xFE, 0xF0, 0xC7)
+
+C_MIST = RGBColor(0xF6, 0xF8, 0xFB)       # Neutral cool mist
 C_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
-HEX_NAVY = "#0B3C5D"
-HEX_TEAL = "#0B6E69"
-HEX_EMERALD = "#0E6251"
-HEX_TEAL_LIGHT = "#38A394"
-HEX_BLUE = "#33658A"
-HEX_BLUE_LIGHT = "#6090B2"
-HEX_AMBER = "#B95808"
-HEX_GOLD = "#B7860B"
-HEX_CORAL = "#C0392B"
-HEX_CRIMSON = "#9E2A2B"
-HEX_PURPLE = "#6C5B7B"
-HEX_SLATE = "#64748B"
-HEX_DARK = "#1E293B"
+HEX_INK = "#233042"
+HEX_SLATE = "#526277"
+HEX_SKY = "#2563EB"
+HEX_SKY_LIGHT = "#60A5FA"
+HEX_MINT = "#0D9488"
+HEX_MINT_BRIGHT = "#14B8A6"
+HEX_PEACH = "#E05A47"
+HEX_PEACH_LIGHT = "#F48B7B"
+HEX_HONEY = "#D98A1B"
+HEX_LAV = "#6D5BE8"
 
 
 def _configure_matplotlib_serif() -> None:
@@ -114,9 +127,9 @@ def _configure_matplotlib_serif() -> None:
                 for fp in sorted(fdir.glob(ext)):
                     font_manager.fontManager.addfont(str(fp))
 
-    available = {f.name for f in font_manager.fontManager.ttflist}
+    avail = {f.name for f in font_manager.fontManager.ttflist}
     pref = ["TeX Gyre Termes", "Nimbus Roman", "Liberation Serif", "Times New Roman", "DejaVu Serif"]
-    chosen = [n for n in pref if n in available] or ["serif"]
+    chosen = [n for n in pref if n in avail] or ["serif"]
 
     plt.rcParams.update(
         {
@@ -125,11 +138,11 @@ def _configure_matplotlib_serif() -> None:
             "mathtext.fontset": "stix",
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
-            "axes.edgecolor": HEX_DARK,
-            "axes.labelcolor": HEX_DARK,
-            "text.color": HEX_DARK,
-            "xtick.color": HEX_DARK,
-            "ytick.color": HEX_DARK,
+            "axes.edgecolor": "#94A3B8",
+            "axes.labelcolor": HEX_INK,
+            "text.color": HEX_INK,
+            "xtick.color": HEX_SLATE,
+            "ytick.color": HEX_SLATE,
         }
     )
 
@@ -153,37 +166,50 @@ def _install_serif_fontconfig() -> None:
 
 
 # ---------------------------------------------------------------------------
-# PPTX Low-Level Helpers (Soft Card Depth, Clean Serif XML, Tight Trimming)
+# Airy Editorial PPTX Primitives (Hairline Arrows, Wash Zones, Transparent Math)
 # ---------------------------------------------------------------------------
 
-def _trim_white_border_image(src: Path, dst: Path, thresh: int = 248, pad_px: int = 10) -> Path:
-    im = Image.open(src).convert("RGB")
-    arr = np.asarray(im, dtype=np.uint8)
-    mask = np.any(arr < thresh, axis=-1)
-    if not np.any(mask):
-        im.save(dst, format="PNG")
-        return dst
-    ys, xs = np.where(mask)
-    y0 = max(0, int(ys.min()) - pad_px)
-    y1 = min(arr.shape[0], int(ys.max()) + 1 + pad_px)
-    x0 = max(0, int(xs.min()) - pad_px)
-    x1 = min(arr.shape[1], int(xs.max()) + 1 + pad_px)
-    Image.fromarray(arr[y0:y1, x0:x1], mode="RGB").save(dst, format="PNG")
+def _trim_white_to_rgba(src: Path, dst: Path, thresh: int = 247, pad_px: int = 8, make_transparent: bool = False) -> Path:
+    im = Image.open(src).convert("RGBA")
+    arr = np.asarray(im, dtype=np.uint8).copy()
+    rgb = arr[..., :3]
+    non_white = np.any(rgb < thresh, axis=-1)
+    if np.any(non_white):
+        ys, xs = np.where(non_white)
+        y0 = max(0, int(ys.min()) - pad_px)
+        y1 = min(arr.shape[0], int(ys.max()) + 1 + pad_px)
+        x0 = max(0, int(xs.min()) - pad_px)
+        x1 = min(arr.shape[1], int(xs.max()) + 1 + pad_px)
+        arr = arr[y0:y1, x0:x1]
+    if make_transparent:
+        # Exterior border flood-fill alpha feathering:
+        # Dissolves pure-white studio backdrop & soft outer halo seamlessly onto pastel washes
+        # while keeping interior frosted-glass specular highlights 100% crisp and opaque!
+        lum = arr[..., :3].astype(np.float32).min(axis=-1)
+        near_white = lum >= 240.0
+        labeled, _ = nd_label(near_white)
+        border_ids = set(np.unique(labeled[0, :]).tolist())
+        border_ids.update(np.unique(labeled[-1, :]).tolist())
+        border_ids.update(np.unique(labeled[:, 0]).tolist())
+        border_ids.update(np.unique(labeled[:, -1]).tolist())
+        border_ids.discard(0)
+        if border_ids:
+            ext_mask = np.isin(labeled, list(border_ids))
+            alpha = np.ones_like(lum, dtype=np.float32)
+            alpha[ext_mask] = np.clip((252.0 - lum[ext_mask]) / 12.0, 0.0, 1.0)
+            arr[..., 3] = np.round(alpha * 255.0).astype(np.uint8)
+    Image.fromarray(arr, mode="RGBA").save(dst, format="PNG")
     return dst
 
 
 def _add_picture_fit(slide: Any, img_path: Path, x: float, y: float, max_w: float, max_h: float) -> Tuple[float, float, float, float]:
-    """Place image preserving exact aspect ratio centered inside `(x, y, max_w, max_h)`."""
     with Image.open(img_path) as im:
         iw, ih = im.size
     aspect = iw / max(ih, 1)
-    box_aspect = max_w / max(max_h, 1e-6)
-    if aspect >= box_aspect:
-        w = max_w
-        h = max_w / aspect
+    if aspect >= max_w / max(max_h, 1e-6):
+        w, h = max_w, max_w / aspect
     else:
-        h = max_h
-        w = max_h * aspect
+        h, w = max_h, max_h * aspect
     px = x + (max_w - w) * 0.5
     py = y + (max_h - h) * 0.5
     slide.shapes.add_picture(str(img_path), Inches(px), Inches(py), width=Inches(w), height=Inches(h))
@@ -200,31 +226,20 @@ def _set_run_font_xml(run: Any, font_name: str, size_pt: float, bold: bool, ital
     for tag in ("a:latin", "a:cs", "a:sym"):
         for old in rPr.findall(tag, rPr.nsmap):
             rPr.remove(old)
-    latin = OxmlElement("a:latin")
-    latin.set("typeface", font_name)
-    cs = OxmlElement("a:cs")
-    cs.set("typeface", font_name)
-    sym = OxmlElement("a:sym")
-    sym.set("typeface", MATH_FONT)
-    rPr.append(latin)
-    rPr.append(cs)
-    rPr.append(sym)
+    for tag, tf_name in (("a:latin", font_name), ("a:cs", font_name), ("a:sym", MATH_FONT)):
+        el = OxmlElement(tag)
+        el.set("typeface", tf_name)
+        rPr.append(el)
 
 
-def _new_clean_prs(width_in: float, height_in: float, title: str) -> Tuple[Presentation, Any]:
+def _new_open_canvas(width_in: float, height_in: float, title: str) -> Tuple[Presentation, Any]:
     prs = Presentation()
     prs.slide_width = Inches(width_in)
     prs.slide_height = Inches(height_in)
-    cp = prs.core_properties
-    cp.author = "ME2503 TSG-3D Authors"
-    cp.title = title
-    cp.comments = ""
-    cp.subject = ""
-
+    prs.core_properties.author = "ME2503 TSG-3D Authors"
+    prs.core_properties.title = title
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    bg = slide.shapes.add_shape(
-        MSO_SHAPE.RECTANGLE, Inches(0.01), Inches(0.01), Inches(width_in - 0.02), Inches(height_in - 0.02)
-    )
+    bg = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.0), Inches(0.0), Inches(width_in), Inches(height_in))
     bg.fill.solid()
     bg.fill.fore_color.rgb = C_WHITE
     bg.line.fill.background()
@@ -232,18 +247,18 @@ def _new_clean_prs(width_in: float, height_in: float, title: str) -> Tuple[Prese
     return prs, slide
 
 
-def _add_box(
+def _add_wash(
     slide: Any,
     x: float,
     y: float,
     w: float,
     h: float,
     *,
-    fill: Optional[RGBColor] = C_WHITE,
-    border: Optional[RGBColor] = C_BORDER_LIGHT,
-    lw_pt: float = 0.95,
+    fill: Optional[RGBColor] = C_MIST,
+    border: Optional[RGBColor] = None,
+    lw_pt: float = 0.0,
     rounded: bool = True,
-    radius_adj: float = 0.045,
+    radius_adj: float = 0.055,
     dash: bool = False,
 ) -> Any:
     st = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
@@ -266,6 +281,35 @@ def _add_box(
     return shp
 
 
+def _add_hairline_connector(
+    slide: Any,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    *,
+    color: RGBColor = C_SLATE,
+    lw_pt: float = 0.85,
+    arrow_end: bool = True,
+    dash: bool = False,
+) -> Any:
+    """Crisp editorial hairline line/arrow (matching VGGT Fig. 2 & 1000-Layer RL Fig. 2)."""
+    conn = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(x0), Inches(y0), Inches(x1), Inches(y1))
+    conn.line.color.rgb = color
+    conn.line.width = Pt(lw_pt)
+    if dash:
+        conn.line.dash_style = MSO_LINE_DASH_STYLE.DASH
+    conn.shadow.inherit = False
+    if arrow_end:
+        ln = conn.line._get_or_add_ln()
+        tail = OxmlElement("a:tailEnd")
+        tail.set("type", "triangle")
+        tail.set("w", "sm")
+        tail.set("len", "med")
+        ln.append(tail)
+    return conn
+
+
 def _add_label(
     slide: Any,
     x: float,
@@ -274,25 +318,20 @@ def _add_label(
     h: float,
     text: str,
     *,
-    size_pt: float = 8.6,
+    size_pt: float = 8.4,
     bold: bool = False,
     italic: bool = False,
-    color: RGBColor = C_SLATE_DARK,
+    color: RGBColor = C_INK,
     align: PP_ALIGN = PP_ALIGN.CENTER,
     valign: MSO_ANCHOR = MSO_ANCHOR.MIDDLE,
-    use_math_font: bool = False,
     line_spacing: float = 1.06,
 ) -> Any:
     tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = tb.text_frame
     tf.word_wrap = True
-    tf.margin_left = Pt(1.2)
-    tf.margin_right = Pt(1.2)
-    tf.margin_top = Pt(0.6)
-    tf.margin_bottom = Pt(0.6)
+    tf.margin_left = tf.margin_right = Pt(1.0)
+    tf.margin_top = tf.margin_bottom = Pt(0.4)
     tf.vertical_anchor = valign
-
-    fname = MATH_FONT if use_math_font else SERIF_FONT
     parts = text.split("\n")
     for idx_p, part in enumerate(parts):
         p = tf.paragraphs[0] if idx_p == 0 else tf.add_paragraph()
@@ -301,7 +340,7 @@ def _add_label(
         if part:
             r = p.add_run()
             r.text = part
-            _set_run_font_xml(r, fname, size_pt, bold, italic, color)
+            _set_run_font_xml(r, SERIF_FONT, size_pt, bold, italic, color)
     return tb
 
 
@@ -315,12 +354,11 @@ def _add_sub_label(
     sub_ch: str,
     *,
     size_pt: float = 8.4,
-    color: RGBColor = C_NAVY,
+    color: RGBColor = C_INK,
 ) -> Any:
-    """Render italic math variable with true OOXML subscript (100% serif safe in LibreOffice)."""
     tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = tb.text_frame
-    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = Pt(0.5)
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = Pt(0.2)
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
@@ -329,12 +367,12 @@ def _add_sub_label(
     _set_run_font_xml(r1, SERIF_FONT, size_pt, True, True, color)
     r2 = p.add_run()
     r2.text = sub_ch
-    _set_run_font_xml(r2, SERIF_FONT, size_pt * 0.78, True, True, color)
+    _set_run_font_xml(r2, SERIF_FONT, size_pt * 0.76, True, True, color)
     r2._r.get_or_add_rPr().set("baseline", "-25000")
     return tb
 
 
-def _add_framed_tile(
+def _add_clean_tile(
     slide: Any,
     img_path: Path,
     x: float,
@@ -342,118 +380,155 @@ def _add_framed_tile(
     w: float,
     h: float,
     *,
-    border: RGBColor = C_BORDER_LIGHT,
-    lw_pt: float = 1.05,
-    pad: float = 0.012,
-    fill: RGBColor = C_WHITE,
+    border: Optional[RGBColor] = C_DIVIDER,
+    lw_pt: float = 0.65,
+    pad: float = 0.008,
+    fill: Optional[RGBColor] = C_WHITE,
 ) -> None:
-    _add_box(slide, x - pad, y - pad, w + 2 * pad, h + 2 * pad, fill=fill, border=border, lw_pt=lw_pt, rounded=False)
+    if fill is not None or (border is not None and lw_pt > 0):
+        _add_wash(slide, x - pad, y - pad, w + 2 * pad, h + 2 * pad, fill=fill, border=border, lw_pt=lw_pt, rounded=False)
     _add_picture_fit(slide, img_path, x, y, w, h)
 
 
-def _add_chevron(slide: Any, x: float, y: float, w: float = 0.12, h: float = 0.26, color: RGBColor = C_ROYAL) -> None:
-    ch = slide.shapes.add_shape(MSO_SHAPE.CHEVRON, Inches(x), Inches(y), Inches(w), Inches(h))
-    ch.fill.solid()
-    ch.fill.fore_color.rgb = color
-    ch.line.fill.background()
-    ch.shadow.inherit = False
-
-
-def _add_right_arrow(slide: Any, x: float, y: float, w: float = 0.14, h: float = 0.12, color: RGBColor = C_SLATE_MUTED) -> None:
-    arr = slide.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(x), Inches(y), Inches(w), Inches(h))
-    arr.fill.solid()
-    arr.fill.fore_color.rgb = color
-    arr.line.fill.background()
-    arr.shadow.inherit = False
-
-
-def _render_latex_math_png(expr: str, dst: Path, fontsize: float = 11.5, color: str = HEX_NAVY, dpi: int = 600) -> Path:
-    fig = plt.figure(figsize=(4.2, 0.75))
-    fig.patch.set_facecolor("#FFFFFF")
+def _render_transparent_math_png(expr: str, dst: Path, fontsize: float = 11.2, color: str = HEX_INK, dpi: int = 600) -> Path:
+    """Render crisp STIX math with transparent alpha background so it floats natively on pastel washes."""
+    fig = plt.figure(figsize=(4.4, 0.72))
+    fig.patch.set_alpha(0.0)
     ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_facecolor("none")
     ax.axis("off")
     ax.text(0.5, 0.5, expr, ha="center", va="center", fontsize=fontsize, color=color)
     raw_p = dst.with_name(dst.stem + "_raw.png")
-    fig.savefig(raw_p, format="png", dpi=dpi, facecolor="#FFFFFF", bbox_inches="tight", pad_inches=0.02)
+    fig.savefig(raw_p, format="png", dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.015)
     plt.close(fig)
-    return _trim_white_border_image(raw_p, dst, thresh=252, pad_px=4)
+    im = Image.open(raw_p).convert("RGBA")
+    arr = np.asarray(im, dtype=np.uint8)
+    nz = arr[..., 3] > 8
+    if np.any(nz):
+        ys, xs = np.where(nz)
+        arr = arr[max(0, int(ys.min()) - 3) : min(arr.shape[0], int(ys.max()) + 4),
+                  max(0, int(xs.min()) - 3) : min(arr.shape[1], int(xs.max()) + 4)]
+    Image.fromarray(arr, mode="RGBA").save(dst, format="PNG")
+    return dst
 
 
 # ---------------------------------------------------------------------------
-# High-Resolution Borderless 600-DPI Real T-LESS Tile Renderers
+# Fresh High-Key Nordic 600-DPI Real T-LESS Tile Renderers
 # ---------------------------------------------------------------------------
 
-def _render_square_tile(draw_fn, dst: Path, bg_hex: str = "#FFFFFF", dpi: int = 450) -> Path:
+def _render_square_tile(draw_fn, dst: Path, bg_hex: str = "#FFFFFF", dpi: int = 450, transparent: bool = False) -> Path:
     fig = plt.figure(figsize=(1.8, 1.8), dpi=dpi)
-    fig.patch.set_facecolor(bg_hex)
+    if transparent:
+        fig.patch.set_alpha(0.0)
+    else:
+        fig.patch.set_facecolor(bg_hex)
     ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
-    ax.set_facecolor(bg_hex)
+    ax.set_facecolor("none" if transparent else bg_hex)
     draw_fn(ax)
-    fig.savefig(dst, format="png", dpi=dpi, facecolor=bg_hex)
+    fig.savefig(dst, format="png", dpi=dpi, transparent=transparent, facecolor="none" if transparent else bg_hex)
     plt.close(fig)
     return dst
 
 
-def _save_rgb_tile(ctx: TlessVisualContext, idx: int, dst: Path, contour_hex: str = HEX_TEAL, pad_ratio: float = 0.50) -> Path:
+def _save_rgb_tile(ctx: TlessVisualContext, idx: int, dst: Path, contour_hex: str = HEX_MINT_BRIGHT, pad_ratio: float = 0.46) -> Path:
     crop = ctx.get_rgb_mask_crop(idx, pad_ratio=pad_ratio, contour_hex=contour_hex)
-    # Center-crop to clean 1:1 square
     h, w = crop.shape[:2]
     side = min(h, w)
     y0, x0 = (h - side) // 2, (w - side) // 2
-    sq = crop[y0 : y0 + side, x0 : x0 + side]
-    Image.fromarray(sq).save(dst, format="PNG")
+    Image.fromarray(crop[y0 : y0 + side, x0 : x0 + side]).save(dst, format="PNG")
     return dst
 
 
 def _render_part_stage_tiles(ctx: TlessVisualContext, idx: int, prefix: str, tmp_dir: Path) -> Dict[str, Path]:
-    oid = int(ctx.labels[idx] + 1)
     v_cad_cam, f_cad = ctx.get_cad_in_camera_mm(idx)
     pts_2048 = ctx.get_points_cam_mm(idx)
     pts_512 = ctx.get_points_cam_mm(idx, ctx.cc_fps[idx])
     pts_64 = pts_512[:64]
     pts_16 = pts_512[:16]
     center = v_cad_cam.mean(axis=0)
-    rad = max(
-        float(np.linalg.norm(v_cad_cam - center[None, :], axis=1).max()),
-        float(np.linalg.norm(pts_512 - center[None, :], axis=1).max()),
-    )
+    rad = max(float(np.linalg.norm(v_cad_cam - center[None, :], axis=1).max()),
+              float(np.linalg.norm(pts_512 - center[None, :], axis=1).max()))
     basis = make_view_basis(azim_deg=24.0, elev_deg=18.0, camera_frame=True)
     n64 = compute_oriented_pca_normals(pts_64, k=12, view_dir=basis[2])
 
     out: Dict[str, Path] = {}
-    out["rgb"] = _save_rgb_tile(ctx, idx, tmp_dir / f"{prefix}_rgb.png", contour_hex=HEX_TEAL, pad_ratio=0.46)
+    out["rgb"] = _save_rgb_tile(ctx, idx, tmp_dir / f"{prefix}_rgb.png", contour_hex=HEX_MINT_BRIGHT, pad_ratio=0.45)
 
     def _draw_cad(ax):
-        draw_shaded_mesh(ax, v_cad_cam, f_cad, center, basis, base_hex="#6D97B4", alpha=1.0)
+        draw_shaded_mesh(ax, v_cad_cam, f_cad, center, basis, base_hex="#7EB2E6", alpha=1.0)
         set_ortho_bounds(ax, rad, pad=1.14)
 
-    out["cad"] = _render_square_tile(_draw_cad, tmp_dir / f"{prefix}_cad.png", bg_hex="#F8FAFC")
+    out["cad"] = _render_square_tile(_draw_cad, tmp_dir / f"{prefix}_cad.png", bg_hex="#F8FBFF")
 
     def _draw_2048(ax):
         d_raw = np.linalg.norm(pts_2048 - center[None, :], axis=1)
-        draw_depth_points(ax, pts_2048[d_raw <= rad * 1.42], center, basis, size=3.4, depth_tint=(HEX_NAVY, HEX_BLUE_LIGHT), alpha=0.88)
+        draw_depth_points(ax, pts_2048[d_raw <= rad * 1.42], center, basis, size=3.4, depth_tint=("#2563EB", "#93C5FD"), alpha=0.88)
         set_ortho_bounds(ax, rad, pad=1.14)
 
     out["p2048"] = _render_square_tile(_draw_2048, tmp_dir / f"{prefix}_2048.png", bg_hex="#FFFFFF")
 
     def _draw_64geo(ax):
-        draw_shaded_mesh(ax, v_cad_cam, f_cad, center, basis, base_hex="#B5C9D6", alpha=0.14, zorder=1.5)
+        draw_shaded_mesh(ax, v_cad_cam, f_cad, center, basis, base_hex="#C7E6E4", alpha=0.18, zorder=1.5)
         draw_normals_and_edges(
             ax, pts_64, center, basis, normals=n64, normal_len_mm=max(10.5, rad * 0.25),
-            normal_color=HEX_EMERALD, normal_lw=1.35, knn_edges=5, edge_color=HEX_TEAL, edge_alpha=0.28, edge_lw=0.7,
+            normal_color=HEX_MINT, normal_lw=1.35, knn_edges=5, edge_color="#5EEAD4", edge_alpha=0.42, edge_lw=0.7,
         )
-        draw_depth_points(ax, pts_64, center, basis, size=24.0, color=HEX_TEAL, edgecolor="#FFFFFF", linewidth=0.5, zorder=6)
+        draw_depth_points(ax, pts_64, center, basis, size=24.0, color=HEX_MINT_BRIGHT, edgecolor="#FFFFFF", linewidth=0.55, zorder=6)
         set_ortho_bounds(ax, rad, pad=1.14)
 
-    out["p64geo"] = _render_square_tile(_draw_64geo, tmp_dir / f"{prefix}_64geo.png", bg_hex="#F2FAF8")
+    out["p64geo"] = _render_square_tile(_draw_64geo, tmp_dir / f"{prefix}_64geo.png", transparent=True)
 
     def _draw_16(ax):
-        draw_shaded_mesh(ax, v_cad_cam, f_cad, center, basis, base_hex="#CBD5E1", alpha=0.14, zorder=1.5)
-        draw_normals_and_edges(ax, pts_16, center, basis, normals=None, knn_edges=4, edge_color=HEX_AMBER, edge_alpha=0.42, edge_lw=1.0)
-        draw_depth_points(ax, pts_16, center, basis, size=42.0, color="#E09F3E", edgecolor=HEX_DARK, linewidth=0.75, zorder=6)
+        draw_shaded_mesh(ax, v_cad_cam, f_cad, center, basis, base_hex="#E2E8F0", alpha=0.18, zorder=1.5)
+        draw_normals_and_edges(ax, pts_16, center, basis, normals=None, knn_edges=4, edge_color="#F59E0B", edge_alpha=0.48, edge_lw=1.0)
+        draw_depth_points(ax, pts_16, center, basis, size=42.0, color="#F5B73B", edgecolor="#FFFFFF", linewidth=0.7, zorder=6)
         set_ortho_bounds(ax, rad, pad=1.14)
 
-    out["p16"] = _render_square_tile(_draw_16, tmp_dir / f"{prefix}_16.png", bg_hex="#FEF9F0")
+    out["p16"] = _render_square_tile(_draw_16, tmp_dir / f"{prefix}_16.png", bg_hex="#FFFDF7")
+    return out
+
+
+def _render_ladder_tiles(ctx: TlessVisualContext, idx: int, tmp_dir: Path) -> Dict[str, Path]:
+    pts512 = ctx.get_points_cam_mm(idx, ctx.cc_fps[idx])
+    pts64 = pts512[:64]
+    c = pts512.mean(axis=0)
+    r = float(np.linalg.norm(pts512 - c[None, :], axis=1).max())
+    basis = make_view_basis(azim_deg=26.0, elev_deg=20.0, camera_frame=True)
+    n64 = compute_oriented_pca_normals(pts64, k=12, view_dir=basis[2])
+    uv64 = extract_uv_rays(ctx.xyz[idx, ctx.uv_2dfps[idx, :64]], ctx.centroids_mm[idx])
+    u_norm = build_projection_u(uv64, mode="norm")
+    p_sf = build_scale_free_p(ctx.xyz[idx, ctx.cc_fps[idx, :64]])
+
+    out: Dict[str, Path] = {}
+
+    def _d1(ax):
+        ax.axhline(0, color="#E2E8F0", lw=0.8, zorder=1)
+        ax.axvline(0, color="#E2E8F0", lw=0.8, zorder=1)
+        ax.scatter(u_norm[:, 0], -u_norm[:, 1], s=30, c="#94A3B8", edgecolors="#FFFFFF", linewidths=0.45, zorder=5)
+        set_ortho_bounds(ax, 1.05, pad=1.14)
+
+    out["l1"] = _render_square_tile(_d1, tmp_dir / "lad_l1.png", transparent=True)
+
+    def _d2(ax):
+        ax.add_patch(Circle((0, 0), 1.0, fill=False, edgecolor="#93C5FD", ls="--", lw=1.15, zorder=2))
+        draw_depth_points(ax, p_sf, np.zeros(3), basis, size=30, depth_tint=("#3B82F6", "#93C5FD"), edgecolor="#FFFFFF", linewidth=0.45)
+        set_ortho_bounds(ax, 1.05, pad=1.14)
+
+    out["l2"] = _render_square_tile(_d2, tmp_dir / "lad_l2.png", transparent=True)
+
+    def _d3(ax):
+        draw_depth_points(ax, pts64, c, basis, size=32, depth_tint=("#6D5BE8", "#A5B4FC"), edgecolor="#FFFFFF", linewidth=0.5)
+        set_ortho_bounds(ax, r, pad=1.16)
+
+    out["l3"] = _render_square_tile(_d3, tmp_dir / "lad_l3.png", transparent=True)
+
+    def _d4(ax):
+        draw_normals_and_edges(ax, pts64, c, basis, normals=n64, normal_len_mm=r * 0.27,
+                               normal_color=HEX_MINT, normal_lw=1.35, knn_edges=5, edge_color="#5EEAD4", edge_alpha=0.45)
+        draw_depth_points(ax, pts64, c, basis, size=28, color=HEX_MINT_BRIGHT, edgecolor="#FFFFFF", linewidth=0.5, zorder=6)
+        set_ortho_bounds(ax, r, pad=1.16)
+
+    out["l4"] = _render_square_tile(_d4, tmp_dir / "lad_l4.png", transparent=True)
     return out
 
 
@@ -465,9 +540,10 @@ def _render_voronoi_tile(ctx: TlessVisualContext, idx: int, dst: Path) -> Path:
     basis = make_view_basis(azim_deg=26.0, elev_deg=20.0, camera_frame=True)
     _, cell_assign = cKDTree(pts64).query(pts512, k=1)
 
+    # Fresh airy Nordic pastel Voronoi cell colors!
     pal = np.array([
-        [0.24, 0.64, 0.58], [0.32, 0.56, 0.72], [0.88, 0.62, 0.24], [0.56, 0.49, 0.65],
-        [0.85, 0.42, 0.26], [0.40, 0.67, 0.48], [0.30, 0.48, 0.68], [0.76, 0.55, 0.36],
+        [0.37, 0.85, 0.78], [0.46, 0.73, 0.96], [0.98, 0.78, 0.42], [0.68, 0.62, 0.96],
+        [0.95, 0.56, 0.48], [0.52, 0.86, 0.65], [0.56, 0.80, 0.95], [0.85, 0.68, 0.94],
     ])
     col512 = pal[cell_assign % len(pal)]
     rng = np.random.default_rng(17)
@@ -477,16 +553,16 @@ def _render_voronoi_tile(ctx: TlessVisualContext, idx: int, dst: Path) -> Path:
         sampled[ci] = pts512[int(rng.choice(mem))] if len(mem) > 0 else pts64[ci]
 
     def _draw(ax):
-        draw_depth_points(ax, pts512, c, basis, size=14.0, color=col512, alpha=0.82, zorder=3)
+        draw_depth_points(ax, pts512, c, basis, size=14.0, color=col512, alpha=0.88, zorder=3)
         pxa, pya, _ = project_3d(pts64, c, basis)
         pxs, pys, _ = project_3d(sampled, c, basis)
         ax.add_collection(LineCollection([[[pxa[i], pya[i]], [pxs[i], pys[i]]] for i in range(64)],
-                                         colors=HEX_DARK, linewidths=1.0, alpha=0.62, zorder=5))
-        ax.scatter(pxa, pya, s=26, facecolors="none", edgecolors=HEX_DARK, linewidths=1.1, zorder=7)
-        ax.scatter(pxs, pys, s=18, c=HEX_CORAL, edgecolors="#FFFFFF", linewidths=0.4, zorder=8)
+                                         colors="#475569", linewidths=0.9, alpha=0.58, zorder=5))
+        ax.scatter(pxa, pya, s=24, facecolors="none", edgecolors="#233042", linewidths=1.0, zorder=7)
+        ax.scatter(pxs, pys, s=18, c=HEX_PEACH, edgecolors="#FFFFFF", linewidths=0.4, zorder=8)
         set_ortho_bounds(ax, r, pad=1.12)
 
-    return _render_square_tile(_draw, dst, bg_hex="#FFFFFF")
+    return _render_square_tile(_draw, dst, transparent=True)
 
 
 def _render_outlier_trap_tiles(ctx: TlessVisualContext, trap_info: Dict[str, Any], tmp_dir: Path) -> Dict[str, Path]:
@@ -509,30 +585,23 @@ def _render_outlier_trap_tiles(ctx: TlessVisualContext, trap_info: Dict[str, Any
     basis = make_view_basis(azim_deg=52.0, elev_deg=18.0, camera_frame=True)
 
     out: Dict[str, Path] = {}
-    out["rgb"] = _save_rgb_tile(ctx, idx, tmp_dir / "trap_rgb.png", contour_hex=HEX_CORAL, pad_ratio=0.52)
-
-    def _draw_raw_cloud(ax):
-        draw_depth_points(ax, pts_in, c, basis, size=4.5, color=HEX_BLUE_LIGHT, alpha=0.68, zorder=3)
-        draw_depth_points(ax, pts_out, c, basis, size=22.0, color=HEX_CORAL, edgecolor="#FFFFFF", linewidth=0.45, zorder=7)
-        set_ortho_bounds(ax, rad, pad=1.10)
-
-    out["raw_cloud"] = _render_square_tile(_draw_raw_cloud, tmp_dir / "trap_raw_cloud.png", bg_hex="#FFFFFF")
+    out["rgb"] = _save_rgb_tile(ctx, idx, tmp_dir / "trap_rgb.png", contour_hex=HEX_PEACH, pad_ratio=0.50)
 
     def _draw_raw_fps(ax):
-        draw_depth_points(ax, pts_in, c, basis, size=2.4, color="#E4D6D2", alpha=0.50, zorder=2)
+        draw_depth_points(ax, pts_in, c, basis, size=2.4, color="#CBD5E1", alpha=0.55, zorder=2)
         is_o = ~inlier[idx_raw]
-        draw_depth_points(ax, pts_all[idx_raw[~is_o]], c, basis, size=20.0, color=HEX_SLATE, edgecolor="#FFFFFF", linewidth=0.45, zorder=5)
-        draw_depth_points(ax, pts_all[idx_raw[is_o]], c, basis, size=105.0, color=HEX_CORAL, edgecolor=HEX_DARK, linewidth=0.7, marker="*", zorder=9)
+        draw_depth_points(ax, pts_all[idx_raw[~is_o]], c, basis, size=20.0, color="#64748B", edgecolor="#FFFFFF", linewidth=0.45, zorder=5)
+        draw_depth_points(ax, pts_all[idx_raw[is_o]], c, basis, size=105.0, color=HEX_PEACH, edgecolor="#FFFFFF", linewidth=0.65, marker="*", zorder=9)
         set_ortho_bounds(ax, rad, pad=1.10)
 
-    out["raw_fps"] = _render_square_tile(_draw_raw_fps, tmp_dir / "trap_raw_fps.png", bg_hex="#FDF3F2")
+    out["raw_fps"] = _render_square_tile(_draw_raw_fps, tmp_dir / "trap_raw_fps.png", bg_hex="#FFF7F5")
 
     def _draw_cc_fps(ax):
-        draw_depth_points(ax, pts_in, c, basis, size=2.4, color="#CBE4DF", alpha=0.50, zorder=2)
-        draw_depth_points(ax, pts_all[idx_cc], c, basis, size=24.0, color=HEX_TEAL, edgecolor="#FFFFFF", linewidth=0.5, zorder=7)
+        draw_depth_points(ax, pts_in, c, basis, size=2.4, color="#CCFBF1", alpha=0.60, zorder=2)
+        draw_depth_points(ax, pts_all[idx_cc], c, basis, size=24.0, color=HEX_MINT_BRIGHT, edgecolor="#FFFFFF", linewidth=0.5, zorder=7)
         set_ortho_bounds(ax, rad, pad=1.10)
 
-    out["cc_fps"] = _render_square_tile(_draw_cc_fps, tmp_dir / "trap_cc_fps.png", bg_hex="#F1FAF8")
+    out["cc_fps"] = _render_square_tile(_draw_cc_fps, tmp_dir / "trap_cc_fps.png", bg_hex="#F2FDFB")
     return out
 
 
@@ -558,33 +627,32 @@ def _render_paradox_tiles(ctx: TlessVisualContext, pcase: Dict[str, Any], prefix
     basis = make_view_basis(azim_deg=best_az, elev_deg=26.0, camera_frame=False)
 
     out: Dict[str, Path] = {}
-    out["rgb"] = _save_rgb_tile(ctx, idx, tmp_dir / f"{prefix}_rgb.png", contour_hex=HEX_TEAL, pad_ratio=0.46)
 
     def _draw_cov(ax):
-        draw_shaded_mesh(ax, v_t, f_t, c, basis, base_hex="#2D9B89", alpha=0.38, zorder=2)
-        draw_shaded_mesh(ax, v_s, f_s, c, basis, base_hex="#E05A34", alpha=0.28, zorder=3)
-        draw_depth_points(ax, pts64, c, basis, size=22.0, color=HEX_BLUE, edgecolor="#FFFFFF", linewidth=0.45, zorder=6)
+        draw_shaded_mesh(ax, v_t, f_t, c, basis, base_hex="#34D399", alpha=0.36, zorder=2)
+        draw_shaded_mesh(ax, v_s, f_s, c, basis, base_hex="#FB7185", alpha=0.25, zorder=3)
+        draw_depth_points(ax, pts64, c, basis, size=22.0, color="#3B82F6", edgecolor="#FFFFFF", linewidth=0.45, zorder=6)
         set_ortho_bounds(ax, rad, pad=1.12)
 
-    out["cov"] = _render_square_tile(_draw_cov, tmp_dir / f"{prefix}_cov.png", bg_hex="#FEF9F0")
+    out["cov"] = _render_square_tile(_draw_cov, tmp_dir / f"{prefix}_cov.png", bg_hex="#FFFDF5")
 
     def _draw_grad(ax):
-        draw_shaded_mesh(ax, v_t, f_t, c, basis, base_hex="#2D9B89", alpha=0.30, zorder=2)
-        draw_shaded_mesh(ax, v_s, f_s, c, basis, base_hex="#E05A34", alpha=0.24, zorder=3)
-        draw_depth_points(ax, pts512, c, basis, size=3.0, color="#B8C5D0", alpha=0.45, zorder=4)
-        draw_depth_points(ax, grad8, c, basis, size=82.0, color=HEX_PURPLE, edgecolor="#FFFFFF", linewidth=0.75, marker="D", zorder=8)
+        draw_shaded_mesh(ax, v_t, f_t, c, basis, base_hex="#34D399", alpha=0.30, zorder=2)
+        draw_shaded_mesh(ax, v_s, f_s, c, basis, base_hex="#FB7185", alpha=0.22, zorder=3)
+        draw_depth_points(ax, pts512, c, basis, size=3.0, color="#CBD5E1", alpha=0.48, zorder=4)
+        draw_depth_points(ax, grad8, c, basis, size=82.0, color=HEX_LAV, edgecolor="#FFFFFF", linewidth=0.75, marker="D", zorder=8)
         set_ortho_bounds(ax, rad, pad=1.12)
 
-    out["grad"] = _render_square_tile(_draw_grad, tmp_dir / f"{prefix}_grad.png", bg_hex="#F7F5FA")
+    out["grad"] = _render_square_tile(_draw_grad, tmp_dir / f"{prefix}_grad.png", bg_hex="#F8F7FF")
 
     def _draw_cges(ax):
-        draw_shaded_mesh(ax, v_t, f_t, c, basis, base_hex="#2D9B89", alpha=0.36, zorder=2)
-        draw_shaded_mesh(ax, v_s, f_s, c, basis, base_hex="#E05A34", alpha=0.26, zorder=3)
-        draw_depth_points(ax, pts512, c, basis, size=3.0, color="#B8C5D0", alpha=0.45, zorder=4)
-        draw_depth_points(ax, cges8, c, basis, size=135.0, color="#EAB308", edgecolor=HEX_DARK, linewidth=0.85, marker="*", zorder=9)
+        draw_shaded_mesh(ax, v_t, f_t, c, basis, base_hex="#34D399", alpha=0.36, zorder=2)
+        draw_shaded_mesh(ax, v_s, f_s, c, basis, base_hex="#FB7185", alpha=0.25, zorder=3)
+        draw_depth_points(ax, pts512, c, basis, size=3.0, color="#CBD5E1", alpha=0.48, zorder=4)
+        draw_depth_points(ax, cges8, c, basis, size=140.0, color="#F5B73B", edgecolor=HEX_INK, linewidth=0.75, marker="*", zorder=9)
         set_ortho_bounds(ax, rad, pad=1.12)
 
-    out["cges"] = _render_square_tile(_draw_cges, tmp_dir / f"{prefix}_cges.png", bg_hex="#F1FAF8")
+    out["cges"] = _render_square_tile(_draw_cges, tmp_dir / f"{prefix}_cges.png", bg_hex="#F2FDFB")
     return out
 
 
@@ -607,20 +675,20 @@ def _render_snr_and_occ_tiles(ctx: TlessVisualContext, snr_idx: int, occ_info: D
 
     def _draw_s64(ax):
         draw_normals_and_edges(ax, pts64_noisy, c_s, b_s, normals=n64, normal_len_mm=r_s * 0.30,
-                               normal_color=HEX_EMERALD, normal_lw=1.45, knn_edges=0)
-        draw_depth_points(ax, pts64_noisy, c_s, b_s, size=24.0, color=HEX_TEAL, edgecolor="#FFFFFF", linewidth=0.45, zorder=5)
+                               normal_color=HEX_MINT, normal_lw=1.45, knn_edges=0)
+        draw_depth_points(ax, pts64_noisy, c_s, b_s, size=24.0, color=HEX_MINT_BRIGHT, edgecolor="#FFFFFF", linewidth=0.45, zorder=5)
         set_ortho_bounds(ax, r_s, pad=1.18)
 
-    out["snr64"] = _render_square_tile(_draw_s64, tmp_dir / "snr_k64.png", bg_hex="#F1FAF8")
+    out["snr64"] = _render_square_tile(_draw_s64, tmp_dir / "snr_k64.png", bg_hex="#F2FDFB")
 
     def _draw_s512(ax):
-        draw_depth_points(ax, pts512_noisy, c_s, b_s, size=3.4, color="#CBBAB5", alpha=0.55, zorder=3)
+        draw_depth_points(ax, pts512_noisy, c_s, b_s, size=3.4, color="#E2D5D2", alpha=0.58, zorder=3)
         draw_normals_and_edges(ax, pts64_noisy, c_s, b_s, normals=n512, normal_len_mm=r_s * 0.30,
-                               normal_color=HEX_CORAL, normal_lw=1.45, knn_edges=0)
-        draw_depth_points(ax, pts64_noisy, c_s, b_s, size=22.0, color=HEX_CORAL, edgecolor="#FFFFFF", linewidth=0.45, zorder=5)
+                               normal_color=HEX_PEACH, normal_lw=1.45, knn_edges=0)
+        draw_depth_points(ax, pts64_noisy, c_s, b_s, size=22.0, color=HEX_PEACH, edgecolor="#FFFFFF", linewidth=0.45, zorder=5)
         set_ortho_bounds(ax, r_s, pad=1.18)
 
-    out["snr512"] = _render_square_tile(_draw_s512, tmp_dir / "snr_k512.png", bg_hex="#FDF3F2")
+    out["snr512"] = _render_square_tile(_draw_s512, tmp_dir / "snr_k512.png", bg_hex="#FFF7F5")
 
     occ_idx = occ_info["idx"]
     v_occ, f_occ = ctx.get_cad_in_camera_mm(occ_idx)
@@ -629,19 +697,19 @@ def _render_snr_and_occ_tiles(ctx: TlessVisualContext, snr_idx: int, occ_info: D
     r_o = float(np.linalg.norm(v_occ - c_o[None, :], axis=1).max())
     b_o = make_view_basis(azim_deg=24.0, elev_deg=18.0, camera_frame=True)
 
-    out["occ_rgb"] = _save_rgb_tile(ctx, occ_idx, tmp_dir / "occ_rgb.png", contour_hex=HEX_CORAL, pad_ratio=0.72)
+    out["occ_rgb"] = _save_rgb_tile(ctx, occ_idx, tmp_dir / "occ_rgb.png", contour_hex=HEX_PEACH, pad_ratio=0.70)
 
     def _draw_occ(ax):
-        draw_shaded_mesh(ax, v_occ, f_occ, c_o, b_o, base_hex="#94A3B8", alpha=0.25, zorder=2)
-        draw_depth_points(ax, pts64_occ, c_o, b_o, size=28.0, color=HEX_CORAL, edgecolor="#FFFFFF", linewidth=0.5, zorder=6)
+        draw_shaded_mesh(ax, v_occ, f_occ, c_o, b_o, base_hex="#93C5FD", alpha=0.25, zorder=2)
+        draw_depth_points(ax, pts64_occ, c_o, b_o, size=28.0, color=HEX_PEACH, edgecolor="#FFFFFF", linewidth=0.5, zorder=6)
         set_ortho_bounds(ax, r_o, pad=1.16)
 
-    out["occ_3d"] = _render_square_tile(_draw_occ, tmp_dir / "occ_3d.png", bg_hex="#FDF3F2")
+    out["occ_3d"] = _render_square_tile(_draw_occ, tmp_dir / "occ_3d.png", bg_hex="#FFF7F5")
     return out
 
 
 # ---------------------------------------------------------------------------
-# FIGURE 1: Introduction Teaser (.pptx -> soffice -> white-cropped PDF)
+# FIGURE 1: Borderless VGGT/VAR-Inspired Hero Panorama + 4-Level Ladder Strip
 # ---------------------------------------------------------------------------
 
 def build_fig1_intro_teaser(
@@ -651,144 +719,99 @@ def build_fig1_intro_teaser(
     ppt_dir: Path,
     tmp_dir: Path,
 ) -> Path:
-    prs, slide = _new_clean_prs(7.20, 3.48, "Figure 1: TSG-3D Task-Sufficient Geometry Teaser")
+    prs, slide = _new_open_canvas(7.20, 3.20, "Figure 1: TSG-3D Task-Sufficient Geometry Overview")
     m = ctx.metrics
     acc_u = m.get("ext:xyz_local:u_norm:uv_2dfps:u_rot2d_noise:k64", 43.15)
+    acc_sf = m.get("ext:xyz_local:scale_free_xyz:cc_fps:cell_noise:k64", 59.19)
     acc_xyz = m.get("base:xyz_local:cell_noise:k64", 71.05)
     acc_geo = m.get("base:tri_ppf_local:cell_noise:k64", 76.99)
     acc_dg512 = m.get("ext:dgcnn_xyz:metric_xyz:cc_fps:noise:k512", 74.68)
     cges_k4 = m.get("cges_lf_k4", 88.65)
-    snr64 = m.get("snr_k64_2mm", 65.44)
 
-    # === Panel (a) Left-Top: GPT Image Hero + 3 Real T-LESS Visual Tiles ===
-    _add_box(slide, 0.05, 0.05, 4.06, 2.34, fill=C_CARD_NEUTRAL, border=C_BORDER_LIGHT, lw_pt=0.95)
+    # === TOP HALF: Open Pure-White Visual Panorama (VGGT Fig. 1 Style — ZERO Heavy Boxes!) ===
     _add_label(
-        slide, 0.12, 0.08, 3.94, 0.20,
-        "(a) 64× Compression & Dual Sufficiency",
-        size_pt=9.4, bold=True, color=C_SLATE_DARK, align=PP_ALIGN.LEFT,
+        slide, 0.08, 0.04, 7.04, 0.20,
+        "(a) 64× Geometric Compression & Dual Sufficiency on Cluttered Single-View Depth",
+        size_pt=9.4, bold=True, color=C_INK, align=PP_ALIGN.LEFT,
     )
 
-    hero_src = illus_dir / "tsg3d_fig1_hero_g1.jpg"
-    if hero_src.is_file():
-        hero_trim = _trim_white_border_image(hero_src, tmp_dir / "fig1_hero_trim.png", thresh=248, pad_px=8)
-        _add_box(slide, 0.10, 0.30, 3.96, 1.18, fill=C_WHITE, border=None, lw_pt=0.0, rounded=True, radius_adj=0.03)
-        _add_picture_fit(slide, hero_trim, 0.14, 0.32, 3.88, 1.14)
-
-    # 3 crisp real T-LESS snapshot mini-cards right under the hero artwork
+    # Left authentic T-LESS input anchor (real RGB+Mask + real 2,048-pt depth cloud)
     hero_tiles = _render_part_stage_tiles(ctx, cases["hero_idx"], "f1_hero", tmp_dir)
-    par0_tiles = _render_paradox_tiles(ctx, cases["paradox_cases"][0], "f1_par0", tmp_dir)
-    mini_specs = [
-        (0.11, "Cluttered Input", "2,048 pts · 24.6 KB", hero_tiles["rgb"], hero_tiles["p2048"], C_SLATE_MID, C_WHITE),
-        (1.44, "TSG-3D (Ours)", f"64 pts · 384 B · {acc_geo:.1f}%", hero_tiles["cad"], hero_tiles["p64geo"], C_EMERALD, C_MINT_BG),
-        (2.77, "Sister Audit (CGES)", f"4 Stars: {cges_k4:.1f}% Unique", par0_tiles["cov"], par0_tiles["cges"], C_CORAL, C_ROSE_BG),
-    ]
-    for cx, hdr, sub, im_l, im_r, bcol, bgc in mini_specs:
-        _add_box(slide, cx, 1.52, 1.28, 0.82, fill=bgc, border=bcol, lw_pt=1.15)
-        _add_label(slide, cx + 0.02, 1.53, 1.24, 0.16, hdr, size_pt=8.2, bold=True, color=bcol)
-        _add_framed_tile(slide, im_l, cx + 0.10, 1.71, 0.46, 0.46, border=C_SLATE_MUTED, lw_pt=0.85)
-        _add_framed_tile(slide, im_r, cx + 0.72, 1.71, 0.46, 0.46, border=bcol, lw_pt=1.15)
-        _add_label(slide, cx + 0.02, 2.18, 1.24, 0.15, sub, size_pt=7.8, bold=True, color=C_SLATE_DARK)
+    _add_wash(slide, 0.08, 0.28, 1.12, 1.70, fill=C_SKY_WASH, border=None, radius_adj=0.07)
+    _add_clean_tile(slide, hero_tiles["rgb"], 0.26, 0.34, 0.76, 0.70, border=C_DIVIDER, lw_pt=0.6)
+    _add_hairline_connector(slide, 0.64, 1.06, 0.64, 1.15, color=C_SKY, lw_pt=0.8)
+    _add_clean_tile(slide, hero_tiles["p2048"], 0.26, 1.17, 0.76, 0.64, border=C_DIVIDER, lw_pt=0.6)
+    _add_label(slide, 0.10, 1.82, 1.08, 0.15, "Real RGB-D (24.6 KB)", size_pt=7.3, bold=True, color=C_SKY)
 
-    # === Panel (b) Left-Bottom: Ultra-Clean 3-Card Paradigm Contrast ===
-    _add_box(slide, 0.05, 2.45, 4.06, 0.98, fill=C_WHITE, border=C_BORDER_LIGHT, lw_pt=0.95)
-    _add_label(
-        slide, 0.12, 2.47, 3.92, 0.19,
-        "(b) Single-View 3D Representation Contrast (T-LESS Test)",
-        size_pt=9.3, bold=True, color=C_SLATE_DARK, align=PP_ALIGN.LEFT,
-    )
-    p_cards = [
-        (0.11, 1.24, C_CARD_NEUTRAL, C_SLATE_MUTED, False, "2D Silhouette", f"Zero Depth · 0.5 KB\n{acc_u:.1f}% Macro", C_SLATE_MID),
-        (1.41, 1.26, C_AMBER_BG, C_AMBER, False, "Dense DGCNN-512", f"6.1 KB · 1.81M Params\n{acc_dg512:.1f}% · 88.9% SO(3)", C_AMBER),
-        (2.73, 1.32, C_MINT_BG, C_EMERALD, True, "TSG-3D (Ours, 64)", f"384 B · 247K Params\n{acc_geo:.1f}% · 100% SO(3)", C_EMERALD),
-    ]
-    for px, pw, pbg, pbd, is_ours, pt1, pt2, pcol in p_cards:
-        _add_box(slide, px, 2.68, pw, 0.70, fill=pbg, border=pbd, lw_pt=1.45 if is_ours else 0.95)
-        _add_label(slide, px + 0.03, 2.70, pw - 0.06, 0.18, pt1, size_pt=8.2, bold=True, color=pcol)
-        _add_label(slide, px + 0.02, 2.89, pw - 0.04, 0.45, pt2, size_pt=7.9, bold=is_ours, color=C_SLATE_DARK, line_spacing=1.08)
+    # Center-Right Hero: Fresh High-Key Scandinavian 3D Illustration (tsg3d_v2_fig1_hero_g1.png)
+    hero_src = illus_dir / "tsg3d_v2_fig1_hero_g1.png"
+    hx, hy, hw, hh = 1.44, 0.28, 3.84, 1.60
+    if hero_src.is_file():
+        hero_trim = _trim_white_to_rgba(hero_src, tmp_dir / "f1_hero_v2.png", thresh=248, pad_px=6, make_transparent=False)
+        hx, hy, hw, hh = _add_picture_fit(slide, hero_trim, 1.38, 0.25, 4.02, 1.62)
 
-    # === Panel (c) Right: 6-Axis Oral Performance Envelope Radar ===
-    _add_box(slide, 4.17, 0.05, 2.98, 3.38, fill=C_WHITE, border=C_BORDER_LIGHT, lw_pt=0.95)
+    # Delicate hairline arrow connecting real input -> 3D conceptual panorama (dynamically anchored!)
+    _add_hairline_connector(slide, 1.22, 1.12, hx - 0.04, 1.12, color=C_SLATE, lw_pt=0.9)
+
+    # Crisp floating minimalist labels dynamically aligned beneath the 3 left-to-mid stages (no boxes!)
+    _add_label(slide, hx + hw * 0.00, 1.84, hw * 0.25, 0.16, "2,048 Noisy Pts", size_pt=7.5, bold=True, color=C_SKY)
+    _add_label(slide, hx + hw * 0.25, 1.84, hw * 0.24, 0.16, "SOR+CC+FPS (64×)", size_pt=7.5, bold=True, color=C_MINT)
+    _add_label(slide, hx + hw * 0.49, 1.84, hw * 0.28, 0.16, "64 Pts + 9D (384 B)", size_pt=7.6, bold=True, color=C_MINT)
+
+    # Far-Right Clean Callout Chips dynamically anchored right beside the two output switch boxes
+    chip_x = max(hx + hw + 0.16, 5.46)
+    chip_w = 7.12 - chip_x
+    _add_hairline_connector(slide, hx + hw + 0.02, hy + hh * 0.26, chip_x - 0.03, 0.70, color=C_MINT_BRIGHT, lw_pt=0.85)
+    _add_hairline_connector(slide, hx + hw + 0.02, hy + hh * 0.76, chip_x - 0.03, 1.54, color=C_PEACH, lw_pt=0.85)
+
+    _add_wash(slide, chip_x, 0.34, chip_w, 0.72, fill=C_MINT_WASH, border=C_MINT_BRIGHT, lw_pt=0.7, radius_adj=0.08)
+    _add_label(slide, chip_x + 0.06, 0.38, chip_w - 0.10, 0.19, "Recognition Suffices", size_pt=8.2, bold=True, color=C_MINT, align=PP_ALIGN.LEFT)
     _add_label(
-        slide, 4.21, 0.08, 2.90, 0.21,
-        "(c) 6-Axis Efficiency & Accuracy Envelope",
-        size_pt=9.4, bold=True, color=C_SLATE_DARK, align=PP_ALIGN.CENTER,
+        slide, chip_x + 0.06, 0.58, chip_w - 0.10, 0.44,
+        f"{acc_geo:.1f}% Macro · 247K\n+{acc_geo - acc_dg512:.1f} pp vs. DGCNN-512",
+        size_pt=7.6, bold=False, color=C_INK, align=PP_ALIGN.LEFT, line_spacing=1.12,
     )
 
-    # Verified 6-axis normalized comparison (values directly from ext_summary, ext4, ext5, summary.csv)
-    # Axes: [Test Macro %, SO(3) Agreement %, 2mm Noise Macro %, Payload Compression (log2), Model Compactness (log2), Batch Speed (log10)]
-    def _n01(val: float, lo: float, hi: float) -> float:
-        return 0.18 + 0.82 * float(np.clip((val - lo) / max(hi - lo, 1e-9), 0.0, 1.0))
-
-    raw_methods = [
-        ("TSG-3D 64 (Ours)", [acc_geo, 100.0, snr64, np.log2(64.0), np.log2(1807 / 247.55), np.log10(1000.0 / 0.0327)], HEX_TEAL, "-", 2.4, "o", 5.2, 0.24, 10, True),
-        ("DGCNN 512 (Heavy)", [acc_dg512, 88.94, 64.53, np.log2(4.0), np.log2(1.0), np.log10(1000.0 / 0.2609)], HEX_GOLD, "--", 1.85, "D", 4.3, 0.0, 9, False),
-        ("Compact XYZ 64", [acc_xyz, 82.0, 56.0, np.log2(32.0), np.log2(1807 / 247.45), np.log10(1000.0 / 0.0168)], "#475569", "-.", 1.35, "s", 3.8, 0.0, 7, False),
-        ("PointNet++ 64", [62.20, 78.0, 48.0, np.log2(32.0), np.log2(1807 / 1473.1), np.log10(1000.0 / 0.0518)], "#64748B", ":", 1.35, "^", 3.8, 0.0, 6, False),
-        ("2D Silhouette 64", [acc_u, 100.0, 43.15, np.log2(48.0), np.log2(1807 / 247.45), np.log10(1000.0 / 0.0168)], "#94A3B8", "-", 1.15, "v", 3.5, 0.0, 5, False),
-    ]
-    bounds = [(38.0, 78.0), (74.0, 100.0), (40.0, 66.5), (1.5, 6.2), (0.0, 3.0), (3.4, 4.9)]
-
-    fig_r, ax_r = plt.subplots(figsize=(3.20, 2.75))
-    angles = np.deg2rad([90.0, 30.0, -30.0, -90.0, -150.0, 150.0])
-    ux, uy = np.cos(angles), np.sin(angles)
-    ux_c, uy_c = np.append(ux, ux[0]), np.append(uy, uy[0])
-    for rr, fc in ((1.0, "#F8FAFC"), (0.75, "#FFFFFF"), (0.50, "#F8FAFC"), (0.25, "#F1F5F9")):
-        ax_r.fill(rr * ux_c, rr * uy_c, color=fc, zorder=1)
-        ax_r.plot(rr * ux_c, rr * uy_c, color="#64748B" if rr == 1.0 else "#CBD5E1",
-                  lw=1.0 if rr == 1.0 else 0.65, ls="-" if rr == 1.0 else "--", zorder=2)
-    for k in range(6):
-        ax_r.plot([0.0, ux[k]], [0.0, uy[k]], color="#CBD5E1", lw=0.75, zorder=2)
-
-    for lbl, vals, col, ls, lw, mk, ms, fa, zo, is_ours in raw_methods:
-        radii = [_n01(v, lo, hi) for v, (lo, hi) in zip(vals, bounds)]
-        px = np.append(np.array(radii) * ux, radii[0] * ux[0])
-        py = np.append(np.array(radii) * uy, radii[0] * uy[0])
-        if fa > 0:
-            ax_r.fill(px, py, color=col, alpha=fa, zorder=zo - 1)
-        ax_r.plot(
-            px, py, color=col, ls=ls, lw=lw, marker=mk, markersize=ms,
-            markerfacecolor="#FFFFFF" if "DGCNN" in lbl else col,
-            markeredgecolor="#FFFFFF" if is_ours else col,
-            markeredgewidth=0.9, label=lbl, zorder=zo,
-        )
-
-    spokes = [
-        f"Test Macro\n({acc_geo:.1f}%)",
-        "SO(3) Invar.\n(100.0%)",
-        f"2mm Noise\n({snr64:.1f}%)",
-        "Payload\n(64× Smaller)",
-        "Params\n(247K · 7.3×)",
-        "Batch GPU\n(0.033 ms · 8×)",
-    ]
-    lpos = [
-        (0.0, 1.09, "center", "bottom"),
-        (ux[1] * 1.08, uy[1] * 1.06, "left", "bottom"),
-        (ux[2] * 1.08, uy[2] * 1.06, "left", "top"),
-        (0.0, -1.09, "center", "top"),
-        (ux[4] * 1.08, uy[4] * 1.06, "right", "top"),
-        (ux[5] * 1.08, uy[5] * 1.06, "right", "bottom"),
-    ]
-    for k, (lx, ly, ha, va) in enumerate(lpos):
-        ax_r.text(lx, ly, spokes[k], ha=ha, va=va, fontsize=8.3, fontweight="bold", color=HEX_DARK, linespacing=1.08)
-
-    ax_r.legend(loc="lower center", bbox_to_anchor=(0.5, 1.18), ncol=2, frameon=True,
-                framealpha=0.96, edgecolor="#CBD5E1", fontsize=7.6, handlelength=1.5, columnspacing=0.6)
-    ax_r.set_aspect("equal")
-    ax_r.set_xlim(-1.82, 1.82)
-    ax_r.set_ylim(-1.42, 1.50)
-    ax_r.axis("off")
-
-    rad_png = tmp_dir / "fig1_radar_600dpi.png"
-    fig_r.savefig(rad_png, format="png", dpi=600, bbox_inches="tight", pad_inches=0.02, facecolor="#FFFFFF")
-    plt.close(fig_r)
-    _add_picture_fit(slide, rad_png, 4.21, 0.30, 2.90, 2.58)
-
-    _add_box(slide, 4.23, 2.94, 2.86, 0.43, fill=C_GOLD_BG, border=C_GOLD, lw_pt=1.0, dash=True)
+    _add_wash(slide, chip_x, 1.18, chip_w, 0.74, fill=C_PEACH_WASH, border=C_PEACH, lw_pt=0.7, radius_adj=0.08)
+    _add_label(slide, chip_x + 0.06, 1.22, chip_w - 0.10, 0.19, "Sister-CAD Paradox", size_pt=8.2, bold=True, color=C_PEACH, align=PP_ALIGN.LEFT)
     _add_label(
-        slide, 4.26, 2.95, 2.80, 0.41,
-        f"Gold Dashed = Dense 512-pt DGCNN (1.81M)\nOurs: 64× Smaller Payload & +{acc_geo - acc_dg512:.1f} pp Macro",
-        size_pt=7.8, bold=True, color=C_SLATE_DARK, line_spacing=1.08,
+        slide, chip_x + 0.06, 1.42, chip_w - 0.10, 0.45,
+        f"35.8% q95 Ambiguous\n4 CGES ★ → {cges_k4:.1f}% Unique",
+        size_pt=7.6, bold=False, color=C_INK, align=PP_ALIGN.LEFT, line_spacing=1.12,
     )
+
+    # === Whisper Horizontal Divider ===
+    _add_hairline_connector(slide, 0.08, 2.04, 7.12, 2.04, color=C_DIVIDER, lw_pt=0.7, arrow_end=False)
+
+    # === BOTTOM STRIP: Uniform 4-Level Geometric Information Ladder (Same Real Obj 18, K = 64) ===
+    _add_label(
+        slide, 0.08, 2.09, 7.04, 0.19,
+        "(b) Controlled Four-Level Geometric Ladder on Identical Single-View Input (Obj 18, K = 64)",
+        size_pt=9.2, bold=True, color=C_INK, align=PP_ALIGN.LEFT,
+    )
+    lad_tiles = _render_ladder_tiles(ctx, cases["ladder_idx"], tmp_dir)
+
+    card_specs = [
+        (0.08, C_MIST, None, 0.0, lad_tiles["l1"], "L1 · 2D Silhouette", f"{acc_u:.1f}%", "Zero depth (z=0)", C_SLATE),
+        (1.90, C_SKY_WASH, None, 0.0, lad_tiles["l2"], "L2 · Scale-Free 3D", f"{acc_sf:.1f}%", "Unit sphere (r=1)", C_SKY),
+        (3.72, C_LAV_WASH, None, 0.0, lad_tiles["l3"], "L3 · Metric 3D", f"{acc_xyz:.1f}%", "Physical mm scale", C_LAV),
+        (5.54, C_MINT_WASH, C_MINT_BRIGHT, 0.85, lad_tiles["l4"], "L4 · TSG-3D (Ours)", f"{acc_geo:.1f}%", "9D SO(3) · 384 B", C_MINT),
+    ]
+    for cx, bg_c, bd_c, lw_b, im_p, t1, t2, t3, fg_c in card_specs:
+        _add_wash(slide, cx, 2.31, 1.58, 0.83, fill=bg_c, border=bd_c, lw_pt=lw_b, radius_adj=0.08)
+        _add_picture_fit(slide, im_p, cx + 0.06, 2.38, 0.68, 0.68)
+        _add_label(slide, cx + 0.74, 2.36, 0.82, 0.19, t1, size_pt=7.5, bold=True, color=fg_c, align=PP_ALIGN.LEFT)
+        _add_label(slide, cx + 0.74, 2.55, 0.82, 0.27, t2, size_pt=11.0, bold=True, color=fg_c, align=PP_ALIGN.LEFT)
+        _add_label(slide, cx + 0.74, 2.86, 0.82, 0.22, t3, size_pt=7.1, bold=False, color=C_SLATE, align=PP_ALIGN.LEFT)
+
+    jumps = [
+        (1.67, 1.89, f"+{acc_sf - acc_u:.1f}", C_SKY),
+        (3.49, 3.71, f"+{acc_xyz - acc_sf:.1f}", C_LAV),
+        (5.31, 5.53, f"+{acc_geo - acc_xyz:.1f}", C_MINT),
+    ]
+    for x0, x1, jtxt, jcol in jumps:
+        _add_hairline_connector(slide, x0 + 0.02, 2.74, x1 - 0.02, 2.74, color=jcol, lw_pt=0.95)
+        _add_label(slide, x0 - 0.06, 2.48, (x1 - x0) + 0.12, 0.20, jtxt, size_pt=7.3, bold=True, color=jcol)
 
     out_pptx = ppt_dir / "fig1_intro_teaser.pptx"
     prs.save(str(out_pptx))
@@ -796,7 +819,7 @@ def build_fig1_intro_teaser(
 
 
 # ---------------------------------------------------------------------------
-# FIGURE 2: Method Overview (.pptx -> soffice -> white-cropped PDF)
+# FIGURE 2: Open-Canvas VGGT + 1000-Layer-RL Style 4-Stream Method Overview
 # ---------------------------------------------------------------------------
 
 def build_fig2_method_overview(
@@ -806,129 +829,113 @@ def build_fig2_method_overview(
     ppt_dir: Path,
     tmp_dir: Path,
 ) -> Path:
-    prs, slide = _new_clean_prs(7.20, 3.24, "Figure 2: TSG-3D Clean Coverage, 9D SO(3) Geometry & CGES Audit")
+    prs, slide = _new_open_canvas(7.20, 2.90, "Figure 2: TSG-3D End-to-End Architecture & Dual Audit")
     m = ctx.metrics
     acc_geo = m.get("base:tri_ppf_local:cell_noise:k64", 76.99)
     cges_k4 = m.get("cges_lf_k4", 88.65)
     crash = m.get("cges_cls_crash", 8.03)
 
-    stages = [
-        (0.05, 2.10, C_CARD_NEUTRAL, C_NAVY, "Stage I: Clean Coverage"),
-        (2.31, 2.58, C_SKY_CARD, C_ROYAL, "Stage II: 9D Local Geometry"),
-        (5.05, 2.10, C_MINT_BG, C_EMERALD, "Stage III: CAD Disambiguation"),
+    # 4 Evenly Weighted Open Pastel Zones (ZERO dark header bars, ZERO nested cages!)
+    zones = [
+        (0.06, 1.48, C_SKY_WASH, "1. Clean Coverage", C_SKY),
+        (1.72, 2.18, C_MINT_WASH, "2. Exact SO(3) 9D Geometry", C_MINT),
+        (4.08, 1.24, C_LAV_WASH, "3. Compact Net", C_LAV),
+        (5.50, 1.64, C_PEACH_WASH, "4. CAD Disambiguation", C_PEACH),
     ]
-    for sx, sw, sbg, scol, stitle in stages:
-        _add_box(slide, sx, 0.05, sw, 3.14, fill=sbg, border=scol, lw_pt=1.2)
-        _add_box(slide, sx, 0.05, sw, 0.28, fill=scol, border=scol, lw_pt=0.8)
-        _add_label(slide, sx + 0.04, 0.06, sw - 0.08, 0.26, stitle, size_pt=9.3, bold=True, color=C_WHITE)
+    for zx, zw, zbg, ztitle, zcol in zones:
+        _add_label(slide, zx, 0.04, zw, 0.20, ztitle, size_pt=8.9, bold=True, color=zcol, align=PP_ALIGN.CENTER)
+        _add_wash(slide, zx, 0.26, zw, 2.58, fill=zbg, border=None, radius_adj=0.055)
 
-    _add_chevron(slide, 2.17, 1.49, w=0.12, h=0.28, color=C_NAVY)
-    _add_chevron(slide, 4.91, 1.49, w=0.12, h=0.28, color=C_EMERALD)
+    # Sleek thin hairline horizontal arrows joining the 4 streams
+    for ax0, ax1, acol in ((1.55, 1.71, C_SKY), (3.91, 4.07, C_MINT), (5.33, 5.49, C_LAV)):
+        _add_hairline_connector(slide, ax0, 1.54, ax1, 1.54, color=acol, lw_pt=1.0)
 
-    # === STAGE I: Cluttered Input -> Outlier Pruning -> 64 Anchors + Voronoi Cells ===
-    trap0_tiles = _render_outlier_trap_tiles(ctx, cases["outlier_traps"][0], tmp_dir)
-    vor_tile = _render_voronoi_tile(ctx, cases["ladder_idx"], tmp_dir / "f2_voronoi.png")
+    # === ZONE 1: Outlier-Free Compression + Voronoi Cells ===
+    trap0 = _render_outlier_trap_tiles(ctx, cases["outlier_traps"][0], tmp_dir)
+    vor_tile = _render_voronoi_tile(ctx, cases["ladder_idx"], tmp_dir / "f2_voronoi_v2.png")
 
-    _add_box(slide, 0.13, 0.39, 1.94, 1.18, fill=C_WHITE, border=C_BORDER_LIGHT, lw_pt=0.95)
-    _add_label(slide, 0.15, 0.41, 1.90, 0.18, "Outlier-Free 64-pt Compression", size_pt=8.4, bold=True, color=C_NAVY)
-    s1_tiles = [
-        (0.18, trap0_tiles["rgb"], "RGB+Ω", C_SLATE_MID),
-        (0.83, trap0_tiles["raw_cloud"], "SOR+CC", C_CORAL),
-        (1.48, trap0_tiles["cc_fps"], "64 FPS", C_EMERALD),
-    ]
-    for tx, tp, tlbl, tcol in s1_tiles:
-        _add_framed_tile(slide, tp, tx, 0.63, 0.54, 0.54, border=tcol, lw_pt=1.2)
-        _add_label(slide, tx - 0.02, 1.19, 0.58, 0.16, tlbl, size_pt=7.8, bold=True, color=tcol)
-    _add_right_arrow(slide, 0.73, 0.85, w=0.09, h=0.09, color=C_SLATE_MUTED)
-    _add_right_arrow(slide, 1.38, 0.85, w=0.09, h=0.09, color=C_EMERALD)
-    _add_box(slide, 0.19, 1.36, 1.82, 0.18, fill=C_SKY_BG, border=C_ROYAL, lw_pt=0.75)
-    _add_label(slide, 0.20, 1.36, 1.80, 0.18, "24.6 KB → 384 B fp16 (64×)", size_pt=7.8, bold=True, color=C_NAVY)
+    _add_clean_tile(slide, trap0["rgb"], 0.14, 0.36, 0.56, 0.56, border=C_DIVIDER, lw_pt=0.6)
+    _add_hairline_connector(slide, 0.72, 0.64, 0.88, 0.64, color=C_SKY, lw_pt=0.8)
+    _add_clean_tile(slide, trap0["cc_fps"], 0.90, 0.36, 0.56, 0.56, border=C_MINT_BRIGHT, lw_pt=0.75)
+    _add_label(slide, 0.10, 0.96, 1.40, 0.28, "SOR+CC+FPS\n24.6 KB → 384 B (64×)", size_pt=7.5, bold=True, color=C_SKY, line_spacing=1.08)
 
-    # Stage I Bottom: Voronoi Coverage Cells visual
-    _add_box(slide, 0.13, 1.63, 1.94, 1.49, fill=C_WHITE, border=C_ROYAL, lw_pt=1.0)
-    _add_label(slide, 0.15, 1.65, 1.90, 0.18, "Voronoi Cell Aug. (cell_noise)", size_pt=8.4, bold=True, color=C_ROYAL)
-    _add_framed_tile(slide, vor_tile, 0.57, 1.86, 1.06, 1.00, border=C_BORDER_LIGHT, lw_pt=0.8)
-    _add_label(slide, 0.16, 2.89, 1.88, 0.20, "512 Pool → 64 Cells (+2.36 pp)", size_pt=8.0, bold=True, color=C_EMERALD)
+    _add_hairline_connector(slide, 0.24, 1.30, 1.36, 1.30, color=C_DIVIDER, lw_pt=0.6, arrow_end=False)
+    _add_picture_fit(slide, vor_tile, 0.26, 1.37, 1.08, 1.06)
+    _add_label(slide, 0.10, 2.46, 1.40, 0.30, "Voronoi Cell Aug.\n64 Cells (+2.36 pp)", size_pt=7.5, bold=True, color=C_INK, line_spacing=1.08)
 
-    # === STAGE II: GPT Image 9D Local Geometry + Crisp Equations + Compact EdgeConv ===
-    _add_box(slide, 2.39, 0.39, 2.42, 1.72, fill=C_WHITE, border=C_ROYAL, lw_pt=1.15)
-    _add_label(slide, 2.43, 0.41, 2.34, 0.19, "Exact SO(3)-Invariant 9D Local Descriptor", size_pt=8.6, bold=True, color=C_ROYAL)
-
-    geo_src = illus_dir / "tsg3d_fig2_9d_geo_g1.jpg"
+    # === ZONE 2: Fresh Frosted-Glass 9D Illustration + Seamless Transparent STIX Equations ===
+    geo_src = illus_dir / "tsg3d_v2_fig2_9d_g1.png"
     if geo_src.is_file():
-        geo_trim = _trim_white_border_image(geo_src, tmp_dir / "f2_9d_trim.png", thresh=248, pad_px=4)
-        gx, gy, gw, gh = _add_picture_fit(slide, geo_trim, 2.43, 0.62, 1.24, 1.18)
-        # Clean minimalist vector math annotations in clear white space beside spheres/arrow tips
-        _add_label(slide, gx + gw * 0.42, gy + gh * 0.56, 0.18, 0.15, "o", size_pt=8.4, bold=True, italic=True, color=C_NAVY)
-        _add_sub_label(slide, gx + gw * 0.14, gy + gh * 0.36, 0.22, 0.16, "p", "i", size_pt=8.2, color=C_EMERALD)
-        _add_sub_label(slide, gx + gw * 0.72, gy + gh * 0.37, 0.22, 0.16, "p", "j", size_pt=8.2, color=C_CORAL)
-        _add_sub_label(slide, gx + gw * 0.12, gy + gh * 0.04, 0.22, 0.16, "n", "i", size_pt=8.2, color=C_EMERALD)
-        _add_sub_label(slide, gx + gw * 0.80, gy + gh * 0.08, 0.22, 0.16, "n", "j", size_pt=8.2, color=C_EMERALD)
+        geo_rgba = _trim_white_to_rgba(geo_src, tmp_dir / "f2_9d_v2_rgba.png", thresh=247, pad_px=4, make_transparent=True)
+        gx, gy, gw, gh = _add_picture_fit(slide, geo_rgba, 1.88, 0.32, 1.86, 1.28)
+        _add_label(slide, gx + gw * 0.44, gy + gh * 0.56, 0.18, 0.15, "o", size_pt=8.4, bold=True, italic=True, color=C_SKY)
+        _add_sub_label(slide, gx + gw * 0.12, gy + gh * 0.39, 0.22, 0.15, "p", "i", size_pt=8.2, color=C_MINT)
+        _add_sub_label(slide, gx + gw * 0.76, gy + gh * 0.38, 0.22, 0.15, "p", "j", size_pt=8.2, color=C_PEACH)
+        _add_sub_label(slide, gx + gw * 0.12, gy + gh * 0.08, 0.22, 0.15, "n", "i", size_pt=8.2, color=C_MINT)
+        _add_sub_label(slide, gx + gw * 0.80, gy + gh * 0.09, 0.22, 0.15, "n", "j", size_pt=8.2, color=C_MINT)
 
-    # Right side of Stage II Top: Crisp rendered STIX math equations
-    eq1_png = _render_latex_math_png(
-        r"$\mathbf{f}^{\mathrm{tri}}_{ij} = [r_i, r_j, d_{ij}, \cos\alpha, \cos\beta, \cos\gamma]$",
-        tmp_dir / "f2_eq1.png", fontsize=11.0, color=HEX_NAVY,
+    eq1 = _render_transparent_math_png(
+        r"$\mathbf{f}^{\mathrm{tri}}_{ij} = [\,r_i,\, r_j,\, d_{ij},\, \cos\alpha,\, \cos\beta,\, \cos\gamma\,]$",
+        tmp_dir / "f2_eq1_v2.png", fontsize=11.0, color=HEX_INK,
     )
-    eq2_png = _render_latex_math_png(
-        r"$\mathbf{f}^{\mathrm{ppf}}_{ij} = [|n_i\!\cdot\!n_j|,\, |n_i\!\cdot\!u_{ij}|,\, |n_j\!\cdot\!u_{ij}|]$",
-        tmp_dir / "f2_eq2.png", fontsize=11.0, color=HEX_EMERALD,
+    eq2 = _render_transparent_math_png(
+        r"$\mathbf{f}^{\mathrm{ppf}}_{ij} = [\,|n_i\!\cdot\!n_j|,\; |n_i\!\cdot\!u_{ij}|,\; |n_j\!\cdot\!u_{ij}|\,]$",
+        tmp_dir / "f2_eq2_v2.png", fontsize=11.0, color=HEX_MINT,
     )
-    _add_label(slide, 3.66, 0.65, 1.13, 0.16, "6D Metric Triangle", size_pt=7.8, bold=True, color=C_NAVY, align=PP_ALIGN.LEFT)
-    _add_picture_fit(slide, eq1_png, 3.66, 0.82, 1.12, 0.30)
-    _add_label(slide, 3.66, 1.16, 1.13, 0.16, "3D Unsigned 12-NN", size_pt=7.8, bold=True, color=C_EMERALD, align=PP_ALIGN.LEFT)
-    _add_picture_fit(slide, eq2_png, 3.66, 1.33, 1.12, 0.30)
-    _add_label(slide, 3.66, 1.64, 1.13, 0.16, "Zero Sign Ambiguity", size_pt=7.5, bold=True, color=C_SLATE_MID, align=PP_ALIGN.LEFT)
+    _add_picture_fit(slide, eq1, 1.78, 1.66, 2.06, 0.34)
+    _add_picture_fit(slide, eq2, 1.78, 2.04, 2.06, 0.34)
+    _add_wash(slide, 1.84, 2.46, 1.94, 0.28, fill=C_MINT_PILL, border=None, radius_adj=0.22)
+    _add_label(slide, 1.86, 2.46, 1.90, 0.28, "100% SO(3) Invariant · 12-NN PCA", size_pt=7.7, bold=True, color=C_MINT)
 
-    _add_box(slide, 2.46, 1.85, 2.28, 0.21, fill=C_MINT_BG, border=C_EMERALD, lw_pt=0.8)
-    _add_label(slide, 2.48, 1.85, 2.24, 0.21, "Exact SO(3) (100%) · +5.94 pp vs. XYZ", size_pt=7.9, bold=True, color=C_EMERALD)
-
-    # Stage II Bottom: Sleek Compact EdgeConv Visual Block Diagram (Zero Wordy Boxes!)
-    _add_box(slide, 2.39, 2.17, 2.42, 0.95, fill=C_WHITE, border=C_NAVY, lw_pt=1.05)
-    _add_label(slide, 2.43, 2.19, 2.34, 0.18, "Compact EdgeConv (247K Params · 0.94 MB)", size_pt=8.4, bold=True, color=C_NAVY)
-
-    blocks = [
-        (2.47, 0.44, 0.38, C_MINT_BG, C_EMERALD, "16-NN\n9D", C_EMERALD),
-        (3.01, 0.54, 0.42, C_SKY_BG, C_ROYAL, "3×Edge\n32→128", C_NAVY),
-        (3.65, 0.46, 0.38, C_CARD_NEUTRAL, C_SLATE_MID, "Max+\nMean", C_SLATE_DARK),
-        (4.21, 0.52, 0.34, C_NAVY, C_NAVY, "MLP\n30 Cls", C_WHITE),
+    # === ZONE 3: 1000-Layer-RL / VGGT-Inspired Airy Vertical Layer Stack + Skip Arc ===
+    pills = [
+        (0.38, C_MINT_PILL, C_MINT, "16-NN Graph (9D)"),
+        (0.78, C_SKY_PILL, C_SKY, "EdgeConv · 32"),
+        (1.18, C_SKY_PILL, C_SKY, "EdgeConv · 64"),
+        (1.58, C_LAV_PILL, C_LAV, "EdgeConv · 128"),
+        (1.98, C_SKY, C_WHITE, "Fuse + Pool → 30"),
     ]
-    for bx, bw, bh, bbg, bbd, btxt, bfg in blocks:
-        by = 2.61 - bh * 0.5
-        _add_box(slide, bx, by, bw, bh, fill=bbg, border=bbd, lw_pt=0.95)
-        _add_label(slide, bx + 0.01, by + 0.01, bw - 0.02, bh - 0.02, btxt, size_pt=7.6, bold=True, color=bfg, line_spacing=1.02)
-    for ax_x in (2.92, 3.56, 4.12):
-        _add_right_arrow(slide, ax_x, 2.57, w=0.08, h=0.08, color=C_SLATE_MUTED)
+    px_l, pw_l, ph_l = 4.16, 0.96, 0.27
+    for idx_p, (py_l, pbg, pfg, ptxt) in enumerate(pills):
+        _add_wash(slide, px_l, py_l, pw_l, ph_l, fill=pbg, border=None, radius_adj=0.20)
+        _add_label(slide, px_l + 0.02, py_l, pw_l - 0.04, ph_l, ptxt, size_pt=7.4, bold=True, color=pfg)
+        if idx_p < len(pills) - 1:
+            _add_hairline_connector(slide, px_l + pw_l * 0.5, py_l + ph_l + 0.01, px_l + pw_l * 0.5, py_l + 0.39, color=C_SLATE, lw_pt=0.75)
 
-    _add_label(slide, 2.45, 2.88, 2.30, 0.20, f"76.99% Macro · 0.033 ms · 7.3× Smaller", size_pt=7.9, bold=True, color=C_ROYAL)
+    # Clean multi-scale skip connector bus along right edge (32, 64, 128 -> Fuse!)
+    bus_x = 5.22
+    for py_tap in (0.915, 1.315, 1.715):
+        _add_hairline_connector(slide, px_l + pw_l, py_tap, bus_x, py_tap, color=C_LAV, lw_pt=0.7, arrow_end=False)
+    _add_hairline_connector(slide, bus_x, 0.915, bus_x, 2.115, color=C_LAV, lw_pt=0.7, arrow_end=False)
+    _add_hairline_connector(slide, bus_x, 2.115, px_l + pw_l + 0.01, 2.115, color=C_LAV, lw_pt=0.75, arrow_end=True)
 
-    # === STAGE III: GPT Image CGES CAD Cutaway + Submodular Eq + Dual Split ===
-    _add_box(slide, 5.13, 0.39, 1.94, 1.72, fill=C_WHITE, border=C_EMERALD, lw_pt=1.1)
-    _add_label(slide, 5.16, 0.41, 1.88, 0.18, "Submodular CGES (30 CADs)", size_pt=8.4, bold=True, color=C_EMERALD)
-
-    cges_src = illus_dir / "tsg3d_fig2_cges_g1.png"
-    if cges_src.is_file():
-        cges_trim = _trim_white_border_image(cges_src, tmp_dir / "f2_cges_trim.png", thresh=248, pad_px=4)
-        _add_picture_fit(slide, cges_trim, 5.18, 0.60, 1.84, 1.02)
-
-    eq_cges = _render_latex_math_png(
-        r"$F(E) = \left|\bigcup_{p\in E}\{h : d(p,h)>\tau\}\right|$",
-        tmp_dir / "f2_eq_cges.png", fontsize=11.0, color=HEX_EMERALD,
+    _add_label(
+        slide, 4.10, 2.34, 1.20, 0.44,
+        f"247K (0.94 MB)\n{acc_geo:.1f}% · 0.033 ms",
+        size_pt=7.5, bold=True, color=C_LAV, line_spacing=1.10,
     )
-    _add_picture_fit(slide, eq_cges, 5.20, 1.63, 1.80, 0.28)
-    _add_label(slide, 5.16, 1.92, 1.88, 0.16, "Greedy (1 − 1/e) Exclusion Bound", size_pt=7.6, bold=True, color=C_SLATE_MID)
 
-    # Stage III Bottom: Dual Sufficiency Split Stamp
-    _add_box(slide, 5.13, 2.17, 1.94, 0.95, fill=C_WHITE, border=C_CORAL, lw_pt=1.1)
-    _add_label(slide, 5.16, 2.19, 1.88, 0.18, "Dual Sufficiency Discovery", size_pt=8.4, bold=True, color=C_CORAL)
+    # === ZONE 4: Fresh Frosted CGES Cutaway + Submodular Eq + Dual Verdict Pills ===
+    cges_src = illus_dir / "tsg3d_v2_fig2_cges_g1.png"
+    if cges_src.is_file():
+        cges_rgba = _trim_white_to_rgba(cges_src, tmp_dir / "f2_cges_v2_rgba.png", thresh=247, pad_px=4, make_transparent=True)
+        _add_picture_fit(slide, cges_rgba, 5.58, 0.34, 1.48, 0.96)
 
-    _add_box(slide, 5.19, 2.40, 0.88, 0.44, fill=C_MINT_BG, border=C_EMERALD, lw_pt=0.9)
-    _add_label(slide, 5.20, 2.41, 0.86, 0.42, f"Classify\n64 Cov: {acc_geo:.1f}%", size_pt=7.6, bold=True, color=C_EMERALD)
+    eq_c = _render_transparent_math_png(
+        r"$F(E) = \left|\bigcup_{p\in E}\{h : d(p,h)>\tau\}\right|$",
+        tmp_dir / "f2_eq_cges_v2.png", fontsize=10.6, color=HEX_INK,
+    )
+    _add_picture_fit(slide, eq_c, 5.56, 1.36, 1.52, 0.34)
+    _add_label(slide, 5.54, 1.72, 1.56, 0.17, "Greedy (1 − 1/e) Exclusion", size_pt=7.3, bold=False, color=C_SLATE)
 
-    _add_box(slide, 6.13, 2.40, 0.88, 0.44, fill=C_GOLD_BG, border=C_GOLD, lw_pt=0.9)
-    _add_label(slide, 6.14, 2.41, 0.86, 0.42, f"Disambig.\n4 ★: {cges_k4:.1f}%", size_pt=7.6, bold=True, color=C_AMBER)
+    # Side-by-side borderless dual-sufficiency verdict chips
+    _add_wash(slide, 5.58, 1.95, 0.72, 0.48, fill=C_MINT_PILL, border=None, radius_adj=0.14)
+    _add_label(slide, 5.59, 1.96, 0.70, 0.46, f"Classify\n64: {acc_geo:.1f}%", size_pt=7.3, bold=True, color=C_MINT)
 
-    _add_label(slide, 5.16, 2.88, 1.88, 0.20, f"CGES → Cls Zero-Shot: {acc_geo:.0f}% → {crash:.1f}%", size_pt=7.7, bold=True, color=C_CRIMSON)
+    _add_wash(slide, 6.34, 1.95, 0.72, 0.48, fill=C_HONEY_PILL, border=None, radius_adj=0.14)
+    _add_label(slide, 6.35, 1.96, 0.70, 0.46, f"Disambig.\n4★: {cges_k4:.1f}%", size_pt=7.3, bold=True, color=C_HONEY)
+
+    _add_label(slide, 5.54, 2.48, 1.56, 0.28, f"Zero-shot clash:\n{acc_geo:.0f}% → {crash:.1f}%", size_pt=7.3, bold=True, color=C_PEACH, line_spacing=1.06)
 
     out_pptx = ppt_dir / "fig2_method_overview.pptx"
     prs.save(str(out_pptx))
@@ -936,7 +943,7 @@ def build_fig2_method_overview(
 
 
 # ---------------------------------------------------------------------------
-# FIGURE 3: Real T-LESS Lightweight Compression Filmstrip (.pptx -> cropped PDF)
+# FIGURE 3: Borderless VGGT/BrickGPT-Style Real Part Compression Gallery
 # ---------------------------------------------------------------------------
 
 def build_fig3_lightweight_showcase(
@@ -945,111 +952,111 @@ def build_fig3_lightweight_showcase(
     ppt_dir: Path,
     tmp_dir: Path,
 ) -> Path:
-    prs, slide = _new_clean_prs(7.20, 3.24, "Figure 3: Real T-LESS Multi-Scale Compression Showcase")
+    prs, slide = _new_open_canvas(7.20, 2.98, "Figure 3: Real T-LESS Multi-Scale Compression Gallery")
     m = ctx.metrics
     acc_geo = m.get("base:tri_ppf_local:cell_noise:k64", 76.99)
     acc_dg512 = m.get("ext:dgcnn_xyz:metric_xyz:cc_fps:noise:k512", 74.68)
     acc_16 = m.get("ext:tri_ppf_local:metric_xyz:cc_fps:cell_noise:k16", 63.98)
 
-    # Panel (a) Left: 3 Iconic Real Parts x 5 Stages (HUGE crisp tiles + highlighted 64-pt column!)
-    _add_box(slide, 0.05, 0.05, 5.04, 3.14, fill=C_CARD_NEUTRAL, border=C_BORDER_LIGHT, lw_pt=0.95)
     _add_label(
-        slide, 0.12, 0.08, 4.90, 0.21,
-        "(a) Real T-LESS Part Compression Filmstrip (Identical Camera-Pose Scale)",
-        size_pt=9.4, bold=True, color=C_SLATE_DARK, align=PP_ALIGN.LEFT,
+        slide, 0.08, 0.04, 4.98, 0.20,
+        "(a) Real T-LESS Compression Filmstrip (Matched Physical Scale)",
+        size_pt=9.3, bold=True, color=C_INK, align=PP_ALIGN.LEFT,
+    )
+    _add_label(
+        slide, 5.20, 0.04, 1.94, 0.20,
+        "(b) Footprint & Accuracy",
+        size_pt=9.3, bold=True, color=C_INK, align=PP_ALIGN.CENTER,
     )
 
-    # Highlight emerald dashed column around Stage 4 (64 pts + 9D ★) -- mirroring DMM Fig. 4a!
-    _add_box(slide, 3.30, 0.32, 0.87, 2.81, fill=C_MINT_BG, border=C_EMERALD, lw_pt=1.15, dash=True)
+    # Whisper vertical divider separating gallery from right metrics
+    _add_hairline_connector(slide, 5.10, 0.08, 5.10, 2.90, color=C_DIVIDER, lw_pt=0.75, arrow_end=False)
 
-    col_xs = [0.87, 1.69, 2.51, 3.35, 4.21]
+    # Single airy seafoam-mint column wash on Stage 4 (64 + 9D, 384 B) — NO heavy dashed cage!
+    _add_wash(slide, 3.26, 0.27, 0.87, 2.66, fill=C_MINT_WASH, border=C_MINT_BRIGHT, lw_pt=0.75, dash=True, radius_adj=0.04)
+
+    col_xs = [0.84, 1.66, 2.48, 3.32, 4.18]
     col_hdrs = [
-        ("RGB + Mask", C_SLATE_DARK),
-        ("CAD Pose", C_NAVY),
-        ("2,048 (24.6 KB)", C_SLATE_MID),
-        ("64 + 9D (384 B)", C_EMERALD),
-        ("16 (192 B)", C_AMBER),
+        ("RGB + Mask", C_SLATE),
+        ("CAD Pose", C_SKY),
+        ("2,048 (24.6 KB)", C_SLATE),
+        ("64 + 9D (384 B)", C_MINT),
+        ("16 (192 B)", C_HONEY),
     ]
     for cx, (ch, ccol) in zip(col_xs, col_hdrs):
-        _add_label(slide, cx - 0.05, 0.34, 0.87, 0.19, ch, size_pt=7.8, bold=True, color=ccol)
+        _add_label(slide, cx - 0.05, 0.29, 0.86, 0.18, ch, size_pt=7.8, bold=True, color=ccol)
 
-    # Choose 3 maximally visually distinct iconic parts: Obj 25 (switch box), Obj 18 (cylindrical flange), Obj 29 (stepped box)
-    prog = cases["lightweight_progression"]  # [Obj25, Obj27, Obj18, Obj29]
+    prog = cases["lightweight_progression"]
     chosen_3 = [prog[0], prog[2], prog[3]]
-
     for r_i, idx in enumerate(chosen_3):
         oid = int(ctx.labels[idx] + 1)
-        ry = 0.58 + r_i * 0.84
+        ry = 0.51 + r_i * 0.81
         tri_a = ctx.per_class_tri[oid - 1]
         gain = tri_a - ctx.per_class_xyz[oid - 1]
         v_obj, _ = ctx.get_cad_mesh(oid)
         ext = v_obj.max(axis=0) - v_obj.min(axis=0)
 
         _add_label(
-            slide, 0.07, ry + 0.08, 0.74, 0.58,
+            slide, 0.04, ry + 0.08, 0.74, 0.58,
             f"Obj {oid:02d}\n{ext[0]:.0f}×{ext[1]:.0f}mm\n{tri_a:.1f}%\n({gain:+.1f} pp)",
-            size_pt=7.8, bold=True, color=C_SLATE_DARK, align=PP_ALIGN.RIGHT, line_spacing=1.06,
+            size_pt=7.7, bold=True, color=C_INK, align=PP_ALIGN.RIGHT, line_spacing=1.06,
         )
+        tiles = _render_part_stage_tiles(ctx, idx, f"f3v2_r{r_i}", tmp_dir)
+        for c_i, (cx, k) in enumerate(zip(col_xs, ["rgb", "cad", "p2048", "p64geo", "p16"])):
+            bd = None if c_i == 3 else C_DIVIDER
+            lw = 0.0 if c_i == 3 else 0.55
+            fl = None if c_i == 3 else C_WHITE
+            _add_clean_tile(slide, tiles[k], cx, ry, 0.75, 0.75, border=bd, lw_pt=lw, fill=fl)
 
-        tiles = _render_part_stage_tiles(ctx, idx, f"f3_r{r_i}", tmp_dir)
-        keys = ["rgb", "cad", "p2048", "p64geo", "p16"]
-        bcols = [C_SLATE_MID, C_NAVY, C_BORDER_LIGHT, C_EMERALD, C_AMBER]
-        for c_i, (cx, k, bc) in enumerate(zip(col_xs, keys, bcols)):
-            _add_framed_tile(slide, tiles[k], cx, ry, 0.75, 0.75, border=bc, lw_pt=1.4 if c_i == 3 else 0.95)
+    # Right Open-Spine Editorial Mini-Bars (VAR Fig. 3 style!)
+    fig_b, (ax1, ax2) = plt.subplots(2, 1, figsize=(2.10, 2.86), gridspec_kw={"height_ratios": [1.05, 1.0], "hspace": 0.58})
+    for ax in (ax1, ax2):
+        ax.set_facecolor("#F8FAFC")
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.spines["left"].set_color("#94A3B8")
+        ax.spines["bottom"].set_color("#94A3B8")
+        ax.spines["left"].set_linewidth(0.75)
+        ax.spines["bottom"].set_linewidth(0.75)
 
-    # Panel (b) Right: Visual Footprint & Accuracy Comparison (600-DPI Serif Mini-Plots)
-    _add_box(slide, 5.15, 0.05, 2.00, 3.14, fill=C_WHITE, border=C_BORDER_LIGHT, lw_pt=0.95)
-    _add_label(
-        slide, 5.19, 0.08, 1.92, 0.21,
-        "(b) Footprint & Accuracy",
-        size_pt=9.4, bold=True, color=C_SLATE_DARK, align=PP_ALIGN.CENTER,
-    )
-
-    fig_b, (ax1, ax2) = plt.subplots(2, 1, figsize=(2.15, 3.00), gridspec_kw={"height_ratios": [1.05, 1.0], "hspace": 0.58})
-
-    # Top subplot: Payload bytes (log scale)
-    p_lbls = ["2,048\n(fp32)", "512\n(fp32)", "64 ($\\star$)\n(fp16)", "16\n(fp32)"]
+    p_lbls = ["2,048", "512", "64 (fp16)", "16"]
     p_vals = [24576, 6144, 384, 192]
-    p_cols = ["#94A3B8", "#64748B", HEX_EMERALD, "#D97706"]
+    p_cols = ["#CBD5E1", "#93C5FD", HEX_MINT_BRIGHT, "#FCD34D"]
     y1 = np.arange(len(p_lbls))[::-1]
-    ax1.barh(y1, p_vals, height=0.58, color=p_cols, edgecolor=HEX_DARK, linewidth=0.6)
+    ax1.barh(y1, p_vals, height=0.58, color=p_cols, edgecolor="none", zorder=3)
     ax1.set_xscale("log")
-    ax1.set_xlim(100, 180000)
+    ax1.set_xlim(100, 210000)
     ax1.set_yticks(y1)
-    ax1.set_yticklabels(p_lbls, fontsize=7.6, fontweight="bold")
-    ax1.set_title("Point Payload (Bytes)", fontsize=8.4, fontweight="bold", pad=4)
-    ax1.spines["top"].set_visible(False)
-    ax1.spines["right"].set_visible(False)
-    ax1.tick_params(axis="x", labelsize=7.2)
-    tags1 = ["24.6 KB", "6.1 KB", "384 B (64×)", "192 B"]
-    for yp, val, tg, col in zip(y1, p_vals, tags1, p_cols):
-        ax1.text(val * 1.25, yp, tg, va="center", ha="left", fontsize=7.4,
-                 fontweight="bold" if col == HEX_EMERALD else "normal",
-                 color=HEX_EMERALD if col == HEX_EMERALD else HEX_DARK)
+    ax1.set_yticklabels(p_lbls, fontsize=7.6, fontweight="bold", color=HEX_INK)
+    ax1.set_title("Payload (Bytes, log)", fontsize=8.3, fontweight="bold", color=HEX_INK, pad=5)
+    ax1.grid(axis="x", color="#FFFFFF", lw=0.9, zorder=1)
+    ax1.tick_params(axis="x", labelsize=7.1)
+    for yp, val, tg, col in zip(y1, p_vals, ["24.6 KB", "6.1 KB", "384 B (64×)", "192 B"], p_cols):
+        ax1.text(val * 1.25, yp, tg, va="center", ha="left", fontsize=7.3,
+                 fontweight="bold" if col == HEX_MINT_BRIGHT else "normal",
+                 color=HEX_MINT if col == HEX_MINT_BRIGHT else HEX_SLATE)
 
-    # Bottom subplot: Model size vs Macro accuracy
-    m_lbls = ["DGCNN\n512", "Ours\n64 ($\\star$)", "Ours\n16"]
+    m_lbls = ["DGCNN\n512", "Ours\n64", "Ours\n16"]
     m_acc = [acc_dg512, acc_geo, acc_16]
     m_sub = ["6.9 MB", "0.94 MB", "0.94 MB"]
-    m_cols = [HEX_GOLD, HEX_TEAL, "#D97706"]
+    m_cols = ["#93C5FD", HEX_MINT_BRIGHT, "#FCD34D"]
     x2 = np.arange(len(m_lbls))
-    ax2.bar(x2, m_acc, width=0.56, color=m_cols, edgecolor=HEX_DARK, linewidth=0.65)
+    ax2.bar(x2, m_acc, width=0.55, color=m_cols, edgecolor="none", zorder=3)
     ax2.set_ylim(50, 86)
     ax2.set_xticks(x2)
-    ax2.set_xticklabels(m_lbls, fontsize=7.6, fontweight="bold")
-    ax2.set_ylabel("Macro (%)", fontsize=7.8, fontweight="bold")
-    ax2.set_title("Accuracy vs. Model Size", fontsize=8.4, fontweight="bold", pad=4)
-    ax2.spines["top"].set_visible(False)
-    ax2.spines["right"].set_visible(False)
-    ax2.tick_params(axis="y", labelsize=7.2)
+    ax2.set_xticklabels(m_lbls, fontsize=7.5, fontweight="bold", color=HEX_INK)
+    ax2.set_ylabel("Macro (%)", fontsize=7.7, fontweight="bold", color=HEX_INK)
+    ax2.set_title("Accuracy vs. Model Size", fontsize=8.3, fontweight="bold", color=HEX_INK, pad=5)
+    ax2.grid(axis="y", color="#FFFFFF", lw=0.9, zorder=1)
+    ax2.tick_params(axis="y", labelsize=7.1)
     for xi, av, ms in zip(x2, m_acc, m_sub):
-        ax2.text(xi, av + 1.0, f"{av:.1f}%\n({ms})", ha="center", va="bottom", fontsize=7.1,
-                 fontweight="bold", color=HEX_EMERALD if xi == 1 else HEX_DARK, linespacing=1.05)
+        ax2.text(xi, av + 1.0, f"{av:.1f}%\n({ms})", ha="center", va="bottom", fontsize=7.0,
+                 fontweight="bold", color=HEX_MINT if xi == 1 else HEX_SLATE, linespacing=1.05)
 
-    foot_png = tmp_dir / "fig3_footprint_600dpi.png"
-    fig_b.savefig(foot_png, format="png", dpi=600, bbox_inches="tight", pad_inches=0.03, facecolor="#FFFFFF")
+    foot_png = tmp_dir / "fig3_foot_v2.png"
+    fig_b.savefig(foot_png, format="png", dpi=600, bbox_inches="tight", pad_inches=0.02, facecolor="#FFFFFF")
     plt.close(fig_b)
-    _add_picture_fit(slide, foot_png, 5.19, 0.34, 1.92, 2.78)
+    _add_picture_fit(slide, foot_png, 5.18, 0.28, 1.96, 2.66)
 
     out_pptx = ppt_dir / "fig3_lightweight_showcase.pptx"
     prs.save(str(out_pptx))
@@ -1057,7 +1064,7 @@ def build_fig3_lightweight_showcase(
 
 
 # ---------------------------------------------------------------------------
-# FIGURE 4: 2x2 Qualitative Mechanism Proof Gallery (.pptx -> cropped PDF)
+# FIGURE 4: Borderless Cross-Hairline 2x2 Mechanism Proof Quad (ViT-Reg Style)
 # ---------------------------------------------------------------------------
 
 def build_fig4_qualitative_diagnostics(
@@ -1066,93 +1073,72 @@ def build_fig4_qualitative_diagnostics(
     ppt_dir: Path,
     tmp_dir: Path,
 ) -> Path:
-    prs, slide = _new_clean_prs(7.20, 3.52, "Figure 4: Qualitative Mechanism Proofs on Real T-LESS Scenes")
+    prs, slide = _new_open_canvas(7.20, 3.28, "Figure 4: Real-Scene Qualitative Mechanism Proofs")
     m = ctx.metrics
     snr64 = m.get("snr_k64_2mm", 65.44)
     snr512 = m.get("snr_k512_2mm", 47.32)
     occ_hi = m.get("occ_high", 90.37)
     occ_lo = m.get("occ_low", 15.97)
 
-    # 2x2 Quad Card Grid
-    quads = [
-        (0.05, 0.05, 3.52, 1.68, C_CARD_NEUTRAL, C_BORDER_LIGHT),
-        (3.63, 0.05, 3.52, 1.68, C_CARD_NEUTRAL, C_BORDER_LIGHT),
-        (0.05, 1.79, 3.52, 1.68, C_WHITE, C_BORDER_LIGHT),
-        (3.63, 1.79, 3.52, 1.68, C_WHITE, C_BORDER_LIGHT),
-    ]
-    for qx, qy, qw, qh, qbg, qbd in quads:
-        _add_box(slide, qx, qy, qw, qh, fill=qbg, border=qbd, lw_pt=0.95)
+    # Single whisper-silver cross divider (NO 4 heavy boxes!)
+    _add_hairline_connector(slide, 3.60, 0.08, 3.60, 3.20, color=C_DIVIDER, lw_pt=0.75, arrow_end=False)
+    _add_hairline_connector(slide, 0.08, 1.64, 7.12, 1.64, color=C_DIVIDER, lw_pt=0.75, arrow_end=False)
 
-    # === (a) Top-Left: Raw 3D-FPS Outlier Trap (-3.88 pp) ===
+    # === (a) Top-Left: Raw 3D-FPS Outlier Trap ===
     trap = cases["outlier_traps"][0]
-    trap_tiles = _render_outlier_trap_tiles(ctx, trap, tmp_dir)
-    _add_label(
-        slide, 0.12, 0.08, 3.38, 0.20,
-        f"(a) Raw 3D-FPS Outlier Trap (Obj {trap['obj_id']:02d}, −3.88 pp)",
-        size_pt=9.1, bold=True, color=C_CRIMSON, align=PP_ALIGN.LEFT,
-    )
-    a_specs = [
-        (0.14, trap_tiles["rgb"], "RGB + Mask", f"visib={ctx.visib[trap['idx']]:.2f}", C_SLATE_MID),
-        (1.29, trap_tiles["raw_fps"], "Raw 3D-FPS", f"{trap['n_raw_fps_outliers']}/64 ★ → Obj {trap['raw_fps_pred_obj']} ✗", C_CORAL),
-        (2.44, trap_tiles["cc_fps"], "SOR+CC+FPS", f"0/64 → Obj {trap['cc_fps_pred_obj']} ✓", C_EMERALD),
-    ]
-    for ax_x, im_p, top_t, bot_t, col in a_specs:
-        _add_label(slide, ax_x - 0.03, 0.29, 1.08, 0.16, top_t, size_pt=8.0, bold=True, color=col)
-        _add_framed_tile(slide, im_p, ax_x, 0.47, 1.02, 1.02, border=col, lw_pt=1.3 if col != C_SLATE_MID else 0.95)
-        _add_label(slide, ax_x - 0.04, 1.51, 1.10, 0.18, bot_t, size_pt=7.7, bold=True, color=col)
+    trap_t = _render_outlier_trap_tiles(ctx, trap, tmp_dir)
+    _add_label(slide, 0.08, 0.05, 3.44, 0.19, f"(a) Raw 3D-FPS Outlier Trap (Obj {trap['obj_id']:02d}, −3.88 pp)",
+               size_pt=9.0, bold=True, color=C_PEACH, align=PP_ALIGN.LEFT)
+    for ax_x, im_p, t_top, t_bot, col, bd in [
+        (0.10, trap_t["rgb"], "RGB + Mask", f"visib = {ctx.visib[trap['idx']]:.2f}", C_SLATE, C_DIVIDER),
+        (1.26, trap_t["raw_fps"], "Raw 3D-FPS", f"{trap['n_raw_fps_outliers']}/64 spikes → Obj {trap['raw_fps_pred_obj']}", C_PEACH, C_PEACH),
+        (2.42, trap_t["cc_fps"], "SOR+CC+FPS", f"0/64 → Obj {trap['cc_fps_pred_obj']} (OK)", C_MINT, C_MINT_BRIGHT),
+    ]:
+        _add_label(slide, ax_x - 0.03, 0.25, 1.08, 0.16, t_top, size_pt=7.9, bold=True, color=col)
+        _add_clean_tile(slide, im_p, ax_x, 0.43, 1.00, 0.98, border=bd, lw_pt=0.85 if bd != C_DIVIDER else 0.55)
+        _add_label(slide, ax_x - 0.04, 1.43, 1.08, 0.16, t_bot, size_pt=7.4, bold=True, color=col)
 
-    # === (b) Top-Right: Sister-Part CAD Paradox & CGES (tau=5mm) ===
-    # Use Paradox 2 (Obj 01 vs Obj 02) if available — super dramatic concentric cylinder! Fallback to Paradox 1.
+    # === (b) Top-Right: 30-CAD Sister Paradox & CGES ===
     pcase = cases["paradox_cases"][1] if len(cases["paradox_cases"]) > 1 else cases["paradox_cases"][0]
-    par_tiles = _render_paradox_tiles(ctx, pcase, "f4_par", tmp_dir)
-    _add_label(
-        slide, 3.70, 0.08, 3.38, 0.20,
-        f"(b) 30-CAD Paradox (Obj {pcase['true_obj']:02d} vs. {pcase['sister_obj']:02d}, τ = 5 mm)",
-        size_pt=9.1, bold=True, color=C_EMERALD, align=PP_ALIGN.LEFT,
-    )
-    b_specs = [
-        (3.72, par_tiles["cov"], "64 Coverage", f"q95={pcase['cc64_q95_to_sister_mm']:.1f} mm ≤ 5", C_AMBER),
-        (4.87, par_tiles["grad"], "Grad Top-8", f"max={pcase['grad8_max_to_sister_mm']:.1f} mm ✗", C_PURPLE),
-        (6.02, par_tiles["cges"], "CGES Top-8 ★", f"{pcase['cges8_max_to_sister_mm']:.1f} mm · 0/29 ✓", C_EMERALD),
-    ]
-    for bx_x, im_p, top_t, bot_t, col in b_specs:
-        _add_label(slide, bx_x - 0.03, 0.29, 1.08, 0.16, top_t, size_pt=8.0, bold=True, color=col)
-        _add_framed_tile(slide, im_p, bx_x, 0.47, 1.02, 1.02, border=col, lw_pt=1.35 if col == C_EMERALD else 1.05)
-        _add_label(slide, bx_x - 0.04, 1.51, 1.10, 0.18, bot_t, size_pt=7.7, bold=True, color=col)
+    par_t = _render_paradox_tiles(ctx, pcase, "f4v2_par", tmp_dir)
+    _add_label(slide, 3.70, 0.05, 3.42, 0.19, f"(b) 30-CAD Paradox (Obj {pcase['true_obj']:02d} vs. {pcase['sister_obj']:02d}, τ = 5 mm)",
+               size_pt=9.0, bold=True, color=C_MINT, align=PP_ALIGN.LEFT)
+    for bx_x, im_p, t_top, t_bot, col, bd in [
+        (3.72, par_t["cov"], "64 Coverage", f"q95 = {pcase['cc64_q95_to_sister_mm']:.1f} mm ≤ 5", C_HONEY, C_HONEY),
+        (4.88, par_t["grad"], "Grad Top-8", f"max = {pcase['grad8_max_to_sister_mm']:.1f} mm (Fail)", C_LAV, C_LAV),
+        (6.04, par_t["cges"], "CGES Top-8", f"{pcase['cges8_max_to_sister_mm']:.1f} mm · 0/29 Amb.", C_MINT, C_MINT_BRIGHT),
+    ]:
+        _add_label(slide, bx_x - 0.03, 0.25, 1.08, 0.16, t_top, size_pt=7.9, bold=True, color=col)
+        _add_clean_tile(slide, im_p, bx_x, 0.43, 1.00, 0.98, border=bd, lw_pt=0.85)
+        _add_label(slide, bx_x - 0.04, 1.43, 1.08, 0.16, t_bot, size_pt=7.4, bold=True, color=col)
 
-    # === (c) Bottom-Left: Visual Proof of Normal-SNR Law (sigma=2mm) ===
+    # === (c) Bottom-Left: Normal-SNR Law (sigma = 2 mm) ===
     snr_occ = _render_snr_and_occ_tiles(ctx, cases["snr_idx"], cases["occlusion_failure"], tmp_dir)
-    _add_label(
-        slide, 0.12, 1.82, 2.38, 0.20,
-        "(c) Normal-SNR Law (σ = 2 mm, 12-NN)",
-        size_pt=9.1, bold=True, color=C_NAVY, align=PP_ALIGN.LEFT,
-    )
-    eq_snr = _render_latex_math_png(r"$\delta\theta \propto \sigma\sqrt{K/k_n}$", tmp_dir / "f4_eq_snr.png", fontsize=10.5, color=HEX_NAVY)
-    _add_picture_fit(slide, eq_snr, 2.52, 1.82, 0.96, 0.22)
+    _add_label(slide, 0.08, 1.70, 2.38, 0.19, "(c) Normal-SNR Law (σ = 2 mm, 12-NN)",
+               size_pt=9.0, bold=True, color=C_SKY, align=PP_ALIGN.LEFT)
+    eq_snr = _render_transparent_math_png(r"$\delta\theta \propto \sigma\sqrt{K/k_n}$", tmp_dir / "f4v2_eq_snr.png", fontsize=10.2, color=HEX_SKY)
+    _add_picture_fit(slide, eq_snr, 2.50, 1.69, 0.96, 0.21)
 
-    _add_label(slide, 0.22, 2.04, 1.46, 0.16, f"K = 64: {snr64:.1f}% (Coherent)", size_pt=8.0, bold=True, color=C_EMERALD)
-    _add_framed_tile(slide, snr_occ["snr64"], 0.41, 2.21, 1.08, 0.96, border=C_EMERALD, lw_pt=1.35)
-    _add_label(slide, 0.22, 3.22, 1.46, 0.18, "Wide 12-NN physical span", size_pt=7.7, bold=True, color=C_SLATE_MID)
+    _add_label(slide, 0.24, 1.92, 1.44, 0.16, f"K = 64: {snr64:.1f}% (Coherent)", size_pt=7.9, bold=True, color=C_MINT)
+    _add_clean_tile(slide, snr_occ["snr64"], 0.42, 2.10, 1.08, 0.92, border=C_MINT_BRIGHT, lw_pt=0.85)
+    _add_label(slide, 0.24, 3.05, 1.44, 0.16, "Wide 12-NN physical span", size_pt=7.4, bold=False, color=C_SLATE)
 
-    _add_label(slide, 1.90, 2.04, 1.56, 0.16, f"K = 512: {snr512:.1f}% (−18.1 pp)", size_pt=8.0, bold=True, color=C_CORAL)
-    _add_framed_tile(slide, snr_occ["snr512"], 2.11, 2.21, 1.08, 0.96, border=C_CORAL, lw_pt=1.35)
-    _add_label(slide, 1.90, 3.22, 1.56, 0.18, "Tiny span → spiky flip", size_pt=7.7, bold=True, color=C_CORAL)
+    _add_label(slide, 1.90, 1.92, 1.54, 0.16, f"K = 512: {snr512:.1f}% (−18.1 pp)", size_pt=7.9, bold=True, color=C_PEACH)
+    _add_clean_tile(slide, snr_occ["snr512"], 2.12, 2.10, 1.08, 0.92, border=C_PEACH, lw_pt=0.85)
+    _add_label(slide, 1.90, 3.05, 1.54, 0.16, "Shrunk span → spiky flip", size_pt=7.4, bold=True, color=C_PEACH)
 
-    # === (d) Bottom-Right: Real Heavy Single-View Occlusion Failure ===
+    # === (d) Bottom-Right: Heavy Single-View Occlusion ===
     occ = cases["occlusion_failure"]
-    _add_label(
-        slide, 3.70, 1.82, 3.38, 0.20,
-        f"(d) Real Heavy Occlusion (Obj {occ['true_obj']:02d}, visib = {occ['visib']:.2f})",
-        size_pt=9.1, bold=True, color=C_CRIMSON, align=PP_ALIGN.LEFT,
-    )
-    _add_label(slide, 3.82, 2.04, 1.44, 0.16, f"Cluttered Scene ({occ['visib']*100:.0f}% vis)", size_pt=8.0, bold=True, color=C_SLATE_DARK)
-    _add_framed_tile(slide, snr_occ["occ_rgb"], 3.99, 2.21, 1.08, 0.96, border=C_CORAL, lw_pt=1.15)
-    _add_label(slide, 5.46, 2.04, 1.56, 0.16, f"CAD vs. Sliver (Pred {occ['pred_obj']:02d} ✗)", size_pt=8.0, bold=True, color=C_CORAL)
-    _add_framed_tile(slide, snr_occ["occ_3d"], 5.69, 2.21, 1.08, 0.96, border=C_CORAL, lw_pt=1.25)
+    _add_label(slide, 3.70, 1.70, 3.42, 0.19, f"(d) Heavy Occlusion (Obj {occ['true_obj']:02d}, visib = {occ['visib']:.2f})",
+               size_pt=9.0, bold=True, color=C_PEACH, align=PP_ALIGN.LEFT)
+    _add_label(slide, 3.84, 1.92, 1.40, 0.16, f"Cluttered Scene ({occ['visib']*100:.0f}% vis)", size_pt=7.9, bold=True, color=C_INK)
+    _add_clean_tile(slide, snr_occ["occ_rgb"], 4.00, 2.10, 1.08, 0.92, border=C_DIVIDER, lw_pt=0.65)
+    _add_label(slide, 5.48, 1.92, 1.54, 0.16, f"CAD vs. Sliver (Pred {occ['pred_obj']:02d})", size_pt=7.9, bold=True, color=C_PEACH)
+    _add_clean_tile(slide, snr_occ["occ_3d"], 5.70, 2.10, 1.08, 0.92, border=C_PEACH, lw_pt=0.85)
 
-    _add_box(slide, 3.78, 3.23, 3.22, 0.19, fill=C_ROSE_BG, border=C_CORAL, lw_pt=0.75)
-    _add_label(slide, 3.80, 3.23, 3.18, 0.19, f"Visibility Cliff: vis ≥ 0.90 ({occ_hi:.1f}% OA) → vis < 0.50 ({occ_lo:.1f}% OA)",
-               size_pt=7.6, bold=True, color=C_CRIMSON)
+    _add_wash(slide, 3.82, 3.05, 3.16, 0.19, fill=C_PEACH_WASH, border=None, radius_adj=0.22)
+    _add_label(slide, 3.84, 3.05, 3.12, 0.19, f"Visibility Cliff: vis ≥ 0.90 ({occ_hi:.1f}% OA) → vis < 0.50 ({occ_lo:.1f}% OA)",
+               size_pt=7.4, bold=True, color=C_PEACH)
 
     out_pptx = ppt_dir / "fig4_qualitative_diagnostics.pptx"
     prs.save(str(out_pptx))
@@ -1164,7 +1150,6 @@ def build_fig4_qualitative_diagnostics(
 # ---------------------------------------------------------------------------
 
 def _crop_pdf_white_margins(raw_pdf: Path, cropped_pdf: Path, margin_pt: float = 2.0) -> str:
-    """Crop outer whitespace losslessly: prefers `pdfcrop`, falls back to exact PyMuPDF vector cropbox."""
     if shutil.which("pdfcrop"):
         res = subprocess.run(
             ["pdfcrop", "--margins", str(int(round(margin_pt))), str(raw_pdf), str(cropped_pdf)],
@@ -1184,11 +1169,12 @@ def _crop_pdf_white_margins(raw_pdf: Path, cropped_pdf: Path, margin_pt: float =
             ys, xs = np.where(non_white)
             scale = 72.0 / 300.0
             r = page.rect
-            x0 = max(r.x0, float(xs.min()) * scale - margin_pt)
-            y0 = max(r.y0, float(ys.min()) * scale - margin_pt)
-            x1 = min(r.x1, float(xs.max() + 1) * scale + margin_pt)
-            y1 = min(r.y1, float(ys.max() + 1) * scale + margin_pt)
-            crop_rect = fitz.Rect(x0, y0, x1, y1)
+            crop_rect = fitz.Rect(
+                max(r.x0, float(xs.min()) * scale - margin_pt),
+                max(r.y0, float(ys.min()) * scale - margin_pt),
+                min(r.x1, float(xs.max() + 1) * scale + margin_pt),
+                min(r.y1, float(ys.max() + 1) * scale + margin_pt),
+            )
             page.set_cropbox(crop_rect)
             page.set_mediabox(crop_rect)
     doc.save(str(cropped_pdf), garbage=4, deflate=True)
@@ -1204,20 +1190,11 @@ def _convert_pptx_to_cropped_pdf_and_png(pptx_path: Path, out_dir: Path, tmp_dir
 
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if not soffice:
-        raise RuntimeError("LibreOffice (`soffice`) is not installed in the container.")
+        raise RuntimeError("LibreOffice (`soffice`) is not installed.")
 
     lo_profile = tmp_dir / f"lo_profile_{stem}"
     res_lo = subprocess.run(
-        [
-            soffice,
-            f"-env:UserInstallation=file://{lo_profile}",
-            "--headless",
-            "--convert-to",
-            "pdf",
-            "--outdir",
-            str(tmp_dir),
-            str(pptx_path),
-        ],
+        [soffice, f"-env:UserInstallation=file://{lo_profile}", "--headless", "--convert-to", "pdf", "--outdir", str(tmp_dir), str(pptx_path)],
         capture_output=True, text=True, timeout=120,
     )
     if res_lo.returncode != 0 or not raw_pdf.is_file():
@@ -1227,13 +1204,10 @@ def _convert_pptx_to_cropped_pdf_and_png(pptx_path: Path, out_dir: Path, tmp_dir
 
     if shutil.which("pdftoppm"):
         png_prefix = tmp_dir / f"{stem}_300dpi"
-        res_ppm = subprocess.run(
-            ["pdftoppm", "-png", "-r", "300", "-singlefile", str(cropped_pdf), str(png_prefix)],
-            capture_output=True, text=True, timeout=60,
-        )
-        gen_png = Path(f"{png_prefix}.png")
-        if res_ppm.returncode == 0 and gen_png.is_file():
-            shutil.copy2(gen_png, final_png)
+        res_ppm = subprocess.run(["pdftoppm", "-png", "-r", "300", "-singlefile", str(cropped_pdf), str(png_prefix)],
+                                 capture_output=True, text=True, timeout=60)
+        if res_ppm.returncode == 0 and Path(f"{png_prefix}.png").is_file():
+            shutil.copy2(Path(f"{png_prefix}.png"), final_png)
     if not final_png.is_file():
         import fitz
         doc = fitz.open(str(cropped_pdf))
@@ -1243,25 +1217,17 @@ def _convert_pptx_to_cropped_pdf_and_png(pptx_path: Path, out_dir: Path, tmp_dir
     with Image.open(final_png) as im:
         png_dims = list(im.size)
 
-    fonts_out = ""
-    if shutil.which("pdffonts"):
-        fonts_out = subprocess.run(["pdffonts", str(cropped_pdf)], capture_output=True, text=True, timeout=30).stdout
-
+    fonts_out = subprocess.run(["pdffonts", str(cropped_pdf)], capture_output=True, text=True, timeout=30).stdout if shutil.which("pdffonts") else ""
     return {
-        "stem": stem,
-        "pptx": str(pptx_path),
-        "pdf": str(cropped_pdf),
-        "png": str(final_png),
-        "crop_engine": crop_engine,
-        "png_dims": png_dims,
-        "pdffonts": fonts_out,
+        "stem": stem, "pptx": str(pptx_path), "pdf": str(cropped_pdf), "png": str(final_png),
+        "crop_engine": crop_engine, "png_dims": png_dims, "pdffonts": fonts_out,
     }
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Build Oral-grade PPTX figures and convert to white-cropped vector PDFs.")
+    ap = argparse.ArgumentParser(description="Build original airy Oral PPTX figures -> LibreOffice -> cropped PDF.")
     ap.add_argument("--ext-dir", type=Path, default=PROJECT / "results" / "ext")
-    ap.add_argument("--illus-dir", type=Path, default=PROJECT / "figures" / "oral" / "illustrations")
+    ap.add_argument("--illus-dir", type=Path, default=PROJECT / "figures" / "oral" / "illustrations_v2")
     ap.add_argument("--cases-json", type=Path, default=PROJECT / "figures" / "ext" / "qualitative_cases.json")
     ap.add_argument("--out-dir", type=Path, default=PROJECT / "figures" / "oral")
     ap.add_argument("--setup-fontconfig", action="store_true")
@@ -1278,20 +1244,14 @@ def main() -> int:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ctx = TlessVisualContext(device=device, ext_dir=args.ext_dir.resolve())
     try:
-        if args.cases_json.is_file():
-            cases = json.loads(args.cases_json.read_text(encoding="utf-8"))
-            print(f"Loaded verified showcase cases from {args.cases_json}", flush=True)
-        else:
-            cases = select_showcase_instances(ctx)
-
+        cases = json.loads(args.cases_json.read_text(encoding="utf-8")) if args.cases_json.is_file() else select_showcase_instances(ctx)
         results = []
-        with tempfile.TemporaryDirectory(prefix="tsg3d_oral_pptx_") as td:
+        with tempfile.TemporaryDirectory(prefix="tsg3d_oral_v2_") as td:
             tmp_dir = Path(td)
             p1 = build_fig1_intro_teaser(ctx, cases, args.illus_dir.resolve(), ppt_dir, tmp_dir)
             p2 = build_fig2_method_overview(ctx, cases, args.illus_dir.resolve(), ppt_dir, tmp_dir)
             p3 = build_fig3_lightweight_showcase(ctx, cases, ppt_dir, tmp_dir)
             p4 = build_fig4_qualitative_diagnostics(ctx, cases, ppt_dir, tmp_dir)
-
             for px in (p1, p2, p3, p4):
                 info = _convert_pptx_to_cropped_pdf_and_png(px, out_dir, tmp_dir)
                 print(f"Converted {px.name} -> {info['pdf']} ({info['crop_engine']}, png={info['png_dims']})", flush=True)
@@ -1300,7 +1260,7 @@ def main() -> int:
         ctx.close()
 
     (out_dir / "oral_pptx_manifest.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-    print("ALL 4 ORAL PPTX FIGURES BUILT & CROPPED SUCCESSFULLY!", flush=True)
+    print("ALL 4 BESPOKE ORAL V2 PPTX FIGURES BUILT & CROPPED SUCCESSFULLY!", flush=True)
     return 0
 
 
