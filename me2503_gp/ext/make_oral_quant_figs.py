@@ -304,7 +304,7 @@ def plot_fig6_cost_and_robustness(base: dict, ext: dict, cost: dict, stress: dic
         ("TSG-3D 64", ("tri_ppf_local", 64), base[("tri_ppf_local", "cell_noise", 64)][0], MINT_BRIGHT, "*", 135, (-18, 9)),
         ("TSG-3D 32", ("tri_ppf_local", 32), base[("tri_ppf_local", "cell_noise", 32)][0], "#5EEAD4", "o", 46, (6, -4)),
         ("TSG-3D 512", ("tri_ppf_local", 512), ext[("tri_ppf_local", "metric_xyz", "cc_fps", "noise", 512)][0], "#94A3B8", "o", 42, (-26, -15)),
-        ("DGCNN 512", ("dgcnn_xyz", 512), ext[("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)][0], HONEY, "D", 44, (-16, -14)),
+        ("DGCNN 512", ("dgcnn_xyz", 512), ext[("dgcnn_xyz", "metric_xyz", "cc_fps", "noise", 512)][0], HONEY, "D", 44, (7, 1)),
         ("DGCNN+Geo 64", ("dgcnn_tri_ppf", 64), base[("dgcnn_tri_ppf", "cell_noise", 64)][0], PEACH, "D", 44, (7, 3)),
         ("PointNet++ 64", ("pointnet2_knn", 64), base[("pointnet2_knn", "noise", 64)][0], SKY_MID, "^", 44, (6, -4)),
         ("PointNet 64", ("pointnet_full", 64), base[("pointnet_full", "noise", 64)][0], "#CBD5E1", "v", 44, (6, -3)),
@@ -416,9 +416,9 @@ def plot_fig7_disambiguation_and_selectors(base: dict, ext: dict, audit: dict, e
 
     ax1.annotate(
         "k=4: 88.7%\nvs. 10.9% Sal.",
-        xy=(4.1, 88.2), xytext=(4.2, 74.5), ha="left", va="center",
-        fontsize=6.6, fontweight="bold", color=MINT,
-        bbox=dict(boxstyle="round,pad=0.20", facecolor=MINT_SOFT, edgecolor="#99F6E4", lw=0.75),
+        xy=(4.08, 88.4), xytext=(4.3, 79.5), ha="left", va="center",
+        fontsize=6.5, fontweight="bold", color=MINT,
+        bbox=dict(boxstyle="round,pad=0.18", facecolor=MINT_SOFT, edgecolor="#99F6E4", lw=0.75),
         arrowprops=dict(arrowstyle="->", color=MINT_BRIGHT, lw=1.0),
         zorder=8,
     )
@@ -449,10 +449,11 @@ def plot_fig7_disambiguation_and_selectors(base: dict, ext: dict, audit: dict, e
     ax2.text(0.02, peak_c + 1.5, f"+Voronoi cell: {peak_c:.1f}%", fontsize=6.8, fontweight="bold", color=HONEY)
 
     for i, s in enumerate(sel_specs):
-        ax2.text(i + w / 2, s[2] - 1.7, f"{s[2]:.1f}", ha="center", va="top", fontsize=6.7,
-                 fontweight="bold", color="#FFFFFF", zorder=6)
+        kw_bbox = dict(boxstyle="square,pad=0.06", facecolor=CANVAS, edgecolor="none") if i == 3 else None
+        ax2.text(i + w / 2, s[2] + 0.9, f"{s[2]:.1f}", ha="center", va="bottom", fontsize=6.8,
+                 fontweight="bold", color=PEACH if s[3] else MINT, bbox=kw_bbox, zorder=6)
     ax2.annotate(
-        "−3.9 pp Trap", xy=(1 + w / 2, 57.2), xytext=(1.12, 68.8), ha="center",
+        "−3.9 pp Trap", xy=(1 + w / 2, 61.2), xytext=(1.08, 70.0), ha="center",
         fontsize=6.6, fontweight="bold", color=PEACH,
         bbox=dict(boxstyle="round,pad=0.18", facecolor=PEACH_SOFT, edgecolor="#FBB19F", lw=0.75),
         arrowprops=dict(arrowstyle="->", color=PEACH, lw=0.95), zorder=7,

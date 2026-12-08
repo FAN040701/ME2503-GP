@@ -775,10 +775,10 @@ def build_fig1_intro_teaser(
     # Delicate hairline arrow connecting real input -> 3D conceptual panorama (dynamically anchored!)
     _add_hairline_connector(slide, 1.22, 1.12, hx - 0.04, 1.12, color=C_SLATE, lw_pt=0.9)
 
-    # Crisp single-line floating labels dynamically centered beneath the 3 left-to-mid stages (ZERO wrapping!)
-    _add_label(slide, hx + hw * 0.12 - 0.50, 1.84, 1.00, 0.16, "2,048 Noisy Pts", size_pt=7.4, bold=True, color=C_SKY)
-    _add_label(slide, hx + hw * 0.38 - 0.58, 1.84, 1.16, 0.16, "SOR+CC+FPS (64×)", size_pt=7.4, bold=True, color=C_MINT)
-    _add_label(slide, hx + hw * 0.63 - 0.56, 1.84, 1.12, 0.16, "64 Pts + 9D (384 B)", size_pt=7.4, bold=True, color=C_MINT)
+    # Crisp single-line floating labels dynamically centered beneath the 3 left-to-mid stages (generous gaps!)
+    _add_label(slide, hx + hw * 0.11 - 0.50, 1.84, 1.00, 0.16, "2,048 Noisy Pts", size_pt=7.3, bold=True, color=C_SKY)
+    _add_label(slide, hx + hw * 0.37 - 0.48, 1.84, 0.96, 0.16, "SOR+CC+FPS", size_pt=7.3, bold=True, color=C_MINT)
+    _add_label(slide, hx + hw * 0.65 - 0.58, 1.84, 1.16, 0.16, "64 Pts + 9D (384 B)", size_pt=7.3, bold=True, color=C_MINT)
 
     # Far-Right Clean Callout Chips dynamically anchored right beside the two output switch boxes
     chip_x = max(hx + hw + 0.16, 5.46)
