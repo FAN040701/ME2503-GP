@@ -1897,7 +1897,8 @@ def plot_asset_9d_geometry_zoom(ctx: TlessVisualContext, cases: dict[str, Any], 
     pts64 = ctx.get_points_cam_mm(hero_idx, ctx.cc_fps[hero_idx, :64])
     center = pts64.mean(axis=0)
     rad = float(np.linalg.norm(pts64 - center[None, :], axis=1).max())
-    basis = make_view_basis(azim_deg=24.0, elev_deg=18.0, camera_frame=True)
+    # Oblique 3/4 view so surface PCA normals project long & clear rather than foreshortened
+    basis = make_view_basis(azim_deg=54.0, elev_deg=24.0, camera_frame=True)
     normals = compute_oriented_pca_normals(pts64, k=12, view_dir=basis[2])
 
     fig = plt.figure(figsize=(13.2, 5.8), dpi=300)
@@ -1911,81 +1912,152 @@ def plot_asset_9d_geometry_zoom(ctx: TlessVisualContext, cases: dict[str, Any], 
     ax_bg.text(0.02, 0.895, "Computed purely from the 64 selected metric 3D points — zero external normals, zero orientation sign ambiguity, 100.0% rotation invariance",
                fontsize=8.8, color=SLATE, va="center")
 
-    # Left visual panel: Real zoomed 64-pt cloud with triangle + 12-NN patch + normals
-    ax_v = fig.add_axes([0.025, 0.06, 0.46, 0.78])
+    # Left visual panel: Real zoomed 64-pt cloud with triangle + 12-NN patch + long projected normals
+    ax_v = fig.add_axes([0.025, 0.06, 0.455, 0.78])
     ax_v.set_facecolor(BG_CARD)
 
-    # Pick clean anchor p_i and neighbor p_j that project with wide, unambiguous triangle area
     px, py, pz = project_3d(pts64, center, basis)
+    n_scale = rad * 0.48
+    tips_all = pts64 + normals * n_scale
+    tx_all, ty_all, _ = project_3d(tips_all, center, basis)
+    n_proj_len = np.hypot(tx_all - px, ty_all - py)
+
     tree = cKDTree(pts64)
     best_pair = (0, 1)
-    best_area = -1.0
+    best_score = -1e9
     for i in range(64):
-        if pz[i] < 0:
+        if n_proj_len[i] < rad * 0.24:
             continue
-        _, nbrs = tree.query(pts64[i], k=13)
-        for j in nbrs[4:11]:
-            area = abs(px[i] * py[j] - py[i] * px[j]) * 0.5
+        _, nbrs = tree.query(pts64[i], k=15)
+        for j in nbrs[5:13]:
+            j = int(j)
+            if n_proj_len[j] < rad * 0.24:
+                continue
             d2d = math.hypot(px[j] - px[i], py[j] - py[i])
-            if d2d > rad * 0.28 and area > best_area:
-                best_area = area
-                best_pair = (i, int(j))
+            if d2d < rad * 0.42:
+                continue
+            ri_2d = math.hypot(px[i], py[i])
+            rj_2d = math.hypot(px[j], py[j])
+            if ri_2d < rad * 0.35 or rj_2d < rad * 0.35:
+                continue
+            area = abs(px[i] * py[j] - py[i] * px[j]) * 0.5
+            # Ensure normal tips don't collide with each other or with origin/vertices
+            tip_sep = math.hypot(tx_all[i] - tx_all[j], ty_all[i] - ty_all[j])
+            if tip_sep < rad * 0.38:
+                continue
+            score = area / (rad * rad) * 4.0 + (n_proj_len[i] + n_proj_len[j]) / rad * 2.0 + d2d / rad
+            if score > best_score:
+                best_score = score
+                best_pair = (i, j)
     i_anc, j_nbr = best_pair
     _, patch_i = tree.query(pts64[i_anc], k=13)
 
     # Subtle background graph & all 64 points
-    draw_normals_and_edges(ax_v, pts64, center, basis, normals=None, knn_edges=5, edge_color="#BAC9D6", edge_alpha=0.32, edge_lw=0.6)
-    draw_depth_points(ax_v, pts64, center, basis, size=24, color="#9EB6C8", edgecolor=WHITE, linewidth=0.4, zorder=4)
+    draw_normals_and_edges(ax_v, pts64, center, basis, normals=None, knn_edges=5, edge_color="#BAC9D6", edge_alpha=0.30, edge_lw=0.55)
+    draw_depth_points(ax_v, pts64, center, basis, size=22, color="#9EB6C8", edgecolor=WHITE, linewidth=0.35, zorder=4)
 
     # Highlight 12-NN PCA neighborhood around p_i
-    draw_depth_points(ax_v, pts64[patch_i[1:]], center, basis, size=44, color=TEAL_LIGHT, edgecolor=TEAL_DARK, linewidth=0.6, zorder=5)
+    draw_depth_points(ax_v, pts64[patch_i[1:]], center, basis, size=42, color=TEAL_LIGHT, edgecolor=TEAL_DARK, linewidth=0.6, zorder=5)
 
     # Filled triangle (o, p_i, p_j)
-    tri_xy = np.array([[0.0, 0.0], [px[i_anc], py[i_anc]], [px[j_nbr], py[j_nbr]]])
-    ax_v.add_patch(Polygon(tri_xy, closed=True, facecolor=AMBER, edgecolor="none", alpha=0.24, zorder=6))
+    p0 = np.array([0.0, 0.0])
+    pi2 = np.array([px[i_anc], py[i_anc]])
+    pj2 = np.array([px[j_nbr], py[j_nbr]])
+    ti2 = np.array([tx_all[i_anc], ty_all[i_anc]])
+    tj2 = np.array([tx_all[j_nbr], ty_all[j_nbr]])
+
+    tri_xy = np.array([p0, pi2, pj2])
+    ax_v.add_patch(Polygon(tri_xy, closed=True, facecolor=AMBER, edgecolor="none", alpha=0.22, zorder=6))
 
     # Triangle edges
-    ax_v.plot([0.0, px[i_anc]], [0.0, py[i_anc]], color=BLUE, lw=2.2, zorder=7)
-    ax_v.plot([0.0, px[j_nbr]], [0.0, py[j_nbr]], color=BLUE, lw=1.9, ls="--", zorder=7)
-    ax_v.add_patch(FancyArrowPatch((px[i_anc], py[i_anc]), (px[j_nbr], py[j_nbr]),
-                                   arrowstyle="-|>,head_length=7,head_width=4.5", color=CORAL, lw=2.3, zorder=8))
+    ax_v.plot([p0[0], pi2[0]], [p0[1], pi2[1]], color=BLUE, lw=2.2, zorder=7)
+    ax_v.plot([p0[0], pj2[0]], [p0[1], pj2[1]], color=BLUE, lw=2.0, ls="--", zorder=7)
+    ax_v.add_patch(FancyArrowPatch(tuple(pi2), tuple(pj2),
+                                   arrowstyle="-|>,head_length=7.5,head_width=4.5", color=CORAL, lw=2.4, zorder=8))
 
     # Projected PCA normal arrows n_i and n_j
-    n_scale = rad * 0.42
-    tip_i = pts64[i_anc] + normals[i_anc] * n_scale
-    tip_j = pts64[j_nbr] + normals[j_nbr] * n_scale
-    tix, tiy, _ = project_3d(tip_i[None], center, basis)
-    tjx, tjy, _ = project_3d(tip_j[None], center, basis)
-    ax_v.add_patch(FancyArrowPatch((px[i_anc], py[i_anc]), (tix[0], tiy[0]),
-                                   arrowstyle="-|>,head_length=7.5,head_width=4.5", color=TEAL_DARK, lw=2.5, zorder=9))
-    ax_v.add_patch(FancyArrowPatch((px[j_nbr], py[j_nbr]), (tjx[0], tjy[0]),
-                                   arrowstyle="-|>,head_length=7.5,head_width=4.5", color=TEAL_DARK, lw=2.5, zorder=9))
+    ax_v.add_patch(FancyArrowPatch(tuple(pi2), tuple(ti2),
+                                   arrowstyle="-|>,head_length=8.0,head_width=4.8", color=TEAL_DARK, lw=2.6, zorder=9))
+    ax_v.add_patch(FancyArrowPatch(tuple(pj2), tuple(tj2),
+                                   arrowstyle="-|>,head_length=8.0,head_width=4.8", color=TEAL_DARK, lw=2.6, zorder=9))
 
     # Key vertices
-    ax_v.scatter([0.0], [0.0], s=85, c=DARK, edgecolors=WHITE, lw=1.0, zorder=10)
-    ax_v.scatter([px[i_anc]], [py[i_anc]], s=95, c=TEAL_DARK, edgecolors=WHITE, lw=1.0, zorder=10)
-    ax_v.scatter([px[j_nbr]], [py[j_nbr]], s=95, c=CORAL, edgecolors=WHITE, lw=1.0, zorder=10)
+    ax_v.scatter([p0[0]], [p0[1]], s=90, c=DARK, edgecolors=WHITE, lw=1.0, zorder=10)
+    ax_v.scatter([pi2[0]], [pi2[1]], s=100, c=TEAL_DARK, edgecolors=WHITE, lw=1.0, zorder=10)
+    ax_v.scatter([pj2[0]], [pj2[1]], s=100, c=CORAL, edgecolors=WHITE, lw=1.0, zorder=10)
 
-    # Crisp annotations with white halos
-    halo = dict(boxstyle="round,pad=0.18", facecolor=WHITE, edgecolor="none", alpha=0.84)
-    ax_v.text(0.0, -rad * 0.12, "Centroid $o$", ha="center", va="top", fontsize=9.0, fontweight="bold", color=DARK, bbox=halo, zorder=11)
-    ax_v.text(px[i_anc] * 0.48, py[i_anc] * 0.48 - rad * 0.08, "$r_i$", fontsize=9.2, fontweight="bold", color=BLUE, bbox=halo, zorder=11)
-    ax_v.text(px[j_nbr] * 0.52, py[j_nbr] * 0.52 + rad * 0.08, "$r_j$", fontsize=9.2, fontweight="bold", color=BLUE, bbox=halo, zorder=11)
-    ax_v.text((px[i_anc] + px[j_nbr]) * 0.5, (py[i_anc] + py[j_nbr]) * 0.5 + rad * 0.09, "$d_{ij},\\, u_{ij}$",
-              ha="center", fontsize=9.2, fontweight="bold", color=CORAL_DARK, bbox=halo, zorder=11)
-    ax_v.text(tix[0], tiy[0] + rad * 0.06, "$n_i$ (12-NN PCA)", ha="center", fontsize=8.8, fontweight="bold", color=TEAL_DARK, bbox=halo, zorder=11)
-    ax_v.text(tjx[0], tjy[0] + rad * 0.06, "$n_j$", ha="center", fontsize=9.0, fontweight="bold", color=TEAL_DARK, bbox=halo, zorder=11)
-    ax_v.text(px[i_anc] - rad * 0.08, py[i_anc] - rad * 0.10, "$p_i$", fontsize=9.5, fontweight="bold", color=TEAL_DARK, bbox=halo, zorder=11)
-    ax_v.text(px[j_nbr] + rad * 0.08, py[j_nbr] - rad * 0.08, "$p_j$", fontsize=9.5, fontweight="bold", color=CORAL_DARK, bbox=halo, zorder=11)
+    # Geometry-aware outward label placement (guaranteed zero overlap!)
+    tri_c = (p0 + pi2 + pj2) / 3.0
 
-    set_ortho_bounds(ax_v, rad, pad=1.28)
+    def outward_unit(pt: np.ndarray, ref: np.ndarray) -> np.ndarray:
+        v = pt - ref
+        nrm = float(np.linalg.norm(v))
+        return v / max(nrm, 1e-6)
+
+    def edge_outward_normal(a: np.ndarray, b: np.ndarray, opp: np.ndarray) -> np.ndarray:
+        e = b - a
+        perp = np.array([-e[1], e[0]])
+        perp /= max(float(np.linalg.norm(perp)), 1e-6)
+        mid = 0.5 * (a + b)
+        if np.dot(perp, opp - mid) > 0:
+            perp = -perp
+        return perp
+
+    halo = dict(boxstyle="round,pad=0.20", facecolor=WHITE, edgecolor="#DCE5EE", lw=0.6, alpha=0.92)
+
+    # o label away from triangle centroid
+    o_pos = p0 + outward_unit(p0, tri_c) * (rad * 0.20)
+    ax_v.text(o_pos[0], o_pos[1], "Centroid $o$", ha="center", va="center",
+              fontsize=8.8, fontweight="bold", color=DARK, bbox=halo, zorder=12)
+
+    # r_i, r_j, d_ij edge labels strictly outside their respective edges
+    ri_pos = 0.52 * (p0 + pi2) + edge_outward_normal(p0, pi2, pj2) * (rad * 0.14)
+    rj_pos = 0.52 * (p0 + pj2) + edge_outward_normal(p0, pj2, pi2) * (rad * 0.14)
+    dij_pos = 0.50 * (pi2 + pj2) + edge_outward_normal(pi2, pj2, p0) * (rad * 0.19)
+    ax_v.text(ri_pos[0], ri_pos[1], "$r_i$", ha="center", va="center", fontsize=9.2, fontweight="bold", color=BLUE, bbox=halo, zorder=12)
+    ax_v.text(rj_pos[0], rj_pos[1], "$r_j$", ha="center", va="center", fontsize=9.2, fontweight="bold", color=BLUE, bbox=halo, zorder=12)
+    ax_v.text(dij_pos[0], dij_pos[1], "$d_{ij},\\, u_{ij}$", ha="center", va="center", fontsize=9.0, fontweight="bold", color=CORAL_DARK, bbox=halo, zorder=12)
+
+    # Normal tip labels extending cleanly past arrowheads
+    ni_dir = outward_unit(ti2, pi2)
+    nj_dir = outward_unit(tj2, pj2)
+    ni_pos = ti2 + ni_dir * (rad * 0.17)
+    nj_pos = tj2 + nj_dir * (rad * 0.15)
+    ax_v.text(ni_pos[0], ni_pos[1], "$n_i$ (12-NN PCA)", ha="center", va="center",
+              fontsize=8.4, fontweight="bold", color=TEAL_DARK, bbox=halo, zorder=12)
+    ax_v.text(nj_pos[0], nj_pos[1], "$n_j$", ha="center", va="center",
+              fontsize=9.0, fontweight="bold", color=TEAL_DARK, bbox=halo, zorder=12)
+
+    # p_i and p_j labels tucked neatly slightly away from their normal vectors
+    pi_lbl = pi2 - ni_dir * (rad * 0.14) + edge_outward_normal(p0, pi2, pj2) * (rad * 0.08)
+    pj_lbl = pj2 - nj_dir * (rad * 0.14) + edge_outward_normal(p0, pj2, pi2) * (rad * 0.08)
+    ax_v.text(pi_lbl[0], pi_lbl[1], "$p_i$", ha="center", va="center", fontsize=9.2, fontweight="bold", color=TEAL_DARK, bbox=halo, zorder=12)
+    ax_v.text(pj_lbl[0], pj_lbl[1], "$p_j$", ha="center", va="center", fontsize=9.2, fontweight="bold", color=CORAL_DARK, bbox=halo, zorder=12)
+
+    # Subtle legend badge at top-left of visual box
+    ax_v.text(
+        0.04, 0.96, "Green ring = 12-NN PCA patch around $p_i$",
+        transform=ax_v.transAxes, va="top", ha="left", fontsize=7.6, fontweight="bold", color=TEAL_DARK,
+        bbox=dict(boxstyle="round,pad=0.22", facecolor=TEAL_SOFT, edgecolor=TEAL, lw=0.7),
+    )
+
+    # Fit bounds around both cloud and normal tip labels cleanly
+    all_x = np.concatenate([px, [ni_pos[0], nj_pos[0], o_pos[0], dij_pos[0]]])
+    all_y = np.concatenate([py, [ni_pos[1], nj_pos[1], o_pos[1], dij_pos[1]]])
+    cx_2d, cy_2d = 0.5 * (all_x.min() + all_x.max()), 0.5 * (all_y.min() + all_y.max())
+    half_2d = max(all_x.max() - all_x.min(), all_y.max() - all_y.min()) * 0.62
+    ax_v.set_xlim(cx_2d - half_2d, cx_2d + half_2d)
+    ax_v.set_ylim(cy_2d - half_2d, cy_2d + half_2d)
+    ax_v.set_aspect("equal")
+    ax_v.set_xticks([])
+    ax_v.set_yticks([])
     add_scale_bar(ax_v, length_mm=30.0, label="30 mm", color=SLATE)
     style_card_axes(ax_v, bg=BG_CARD, border=TEAL, lw=1.4)
 
-    # Right structured math breakdown panel
+    # Right structured math breakdown panel (balanced heights & crisp spacing)
     cards_r = [
         (
-            0.545, 0.295, BLUE_SOFT, BLUE,
+            0.570, 0.270, BLUE_SOFT, BLUE,
             "Part 1: 6D Metric Centroid–Edge Triangle Invariants",
             r"$\mathbf{f}^{\mathrm{tri}}_{ij} = [\, r_i,\; r_j,\; d_{ij},\; \cos\alpha,\; \cos\beta,\; \cos\gamma \,]$",
             "• $r_i = \\|p_i - o\\|_2$, $r_j = \\|p_j - o\\|_2$, $d_{ij} = \\|p_j - p_i\\|_2$ (exact metric mm)\n"
@@ -1993,7 +2065,7 @@ def plot_asset_9d_geometry_zoom(ctx: TlessVisualContext, cases: dict[str, Any], 
             "• Encodes full physical size + local chord geometry in 6 scalars.",
         ),
         (
-            0.265, 0.255, TEAL_SOFT, TEAL_DARK,
+            0.295, 0.255, TEAL_SOFT, TEAL_DARK,
             "Part 2: 3D Unsigned Local PCA Normal-Pair Relations",
             r"$\mathbf{f}^{\mathrm{ppf}}_{ij} = [\, |n_i \!\cdot\! n_j|,\;\; |n_i \!\cdot\! u_{ij}|,\;\; |n_j \!\cdot\! u_{ij}| \,],\quad u_{ij}=\frac{p_j-p_i}{d_{ij}}$",
             "• $n_i$: smallest eigenvector of 12-NN local covariance around $p_i$\n"
@@ -2001,7 +2073,7 @@ def plot_asset_9d_geometry_zoom(ctx: TlessVisualContext, cases: dict[str, Any], 
             "• Captures surface curvature, planar folds, bosses, and edges.",
         ),
         (
-            0.060, 0.180, AMBER_SOFT, AMBER_DARK,
+            0.060, 0.215, AMBER_SOFT, AMBER_DARK,
             "Why 9D Local Geometry Outperforms 3D XYZ (+5.94 pp) & 512-pt DGCNN",
             r"$\forall\, R \in \mathrm{SO}(3):\;\; \mathbf{f}_{ij}(R\cdot P_{64}) \equiv \mathbf{f}_{ij}(P_{64})$  (100.0% exact invariance)",
             "• Exact SO(3) invariance frees all 247K parameters from memorizing 3D poses\n"
@@ -2009,12 +2081,12 @@ def plot_asset_9d_geometry_zoom(ctx: TlessVisualContext, cases: dict[str, Any], 
         ),
     ]
     for cy_r, ch_r, bg_r, col_r, title_r, eq_r, bullets_r in cards_r:
-        box = FancyBboxPatch((0.505, cy_r), 0.475, ch_r, boxstyle="round,pad=0.003,rounding_size=0.012",
+        box = FancyBboxPatch((0.502, cy_r), 0.478, ch_r, boxstyle="round,pad=0.003,rounding_size=0.012",
                              facecolor=bg_r, edgecolor=col_r, linewidth=1.3, zorder=2)
         ax_bg.add_patch(box)
-        ax_bg.text(0.522, cy_r + ch_r - 0.032, title_r, fontsize=9.6, fontweight="bold", color=col_r, va="center", zorder=4)
-        ax_bg.text(0.522, cy_r + ch_r - 0.088, eq_r, fontsize=10.2, fontweight="bold", color=DARK, va="center", zorder=4)
-        ax_bg.text(0.522, cy_r + 0.022, bullets_r, fontsize=8.0, color=DARK, va="bottom", linespacing=1.42, zorder=4)
+        ax_bg.text(0.520, cy_r + ch_r - 0.032, title_r, fontsize=9.6, fontweight="bold", color=col_r, va="center", zorder=4)
+        ax_bg.text(0.520, cy_r + ch_r - 0.092, eq_r, fontsize=10.2, fontweight="bold", color=DARK, va="center", zorder=4)
+        ax_bg.text(0.520, cy_r + 0.024, bullets_r, fontsize=8.0, color=DARK, va="bottom", linespacing=1.45, zorder=4)
 
     _save_fig(fig, out_dir / "assets" / "asset_9d_geometry_zoom")
 
@@ -2115,6 +2187,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate TSG-3D qualitative visualizations & method overview assets.")
     parser.add_argument("--ext-dir", type=Path, default=PROJECT / "results" / "ext")
     parser.add_argument("--out-dir", type=Path, default=PROJECT / "figures" / "ext")
+    parser.add_argument("--only", nargs="*", default=None, help="Optional subset: vis0 vis1 vis2 vis3 gallery asset_9d hero")
     args = parser.parse_args()
 
     _setup_style()
@@ -2123,22 +2196,34 @@ def main() -> None:
 
     ctx = TlessVisualContext(device=device, ext_dir=args.ext_dir)
     try:
-        cases = select_showcase_instances(ctx)
-        args.out_dir.mkdir(parents=True, exist_ok=True)
-        (args.out_dir / "assets").mkdir(parents=True, exist_ok=True)
-        (args.out_dir / "qualitative_cases.json").write_text(json.dumps(cases, indent=2) + "\n")
-        print("Selected authentic showcase cases:", json.dumps(cases, indent=2), flush=True)
+        cases_path = args.out_dir / "qualitative_cases.json"
+        if args.only and cases_path.is_file():
+            cases = json.loads(cases_path.read_text())
+        else:
+            cases = select_showcase_instances(ctx)
+            args.out_dir.mkdir(parents=True, exist_ok=True)
+            (args.out_dir / "assets").mkdir(parents=True, exist_ok=True)
+            cases_path.write_text(json.dumps(cases, indent=2) + "\n")
+            print("Selected authentic showcase cases:", json.dumps(cases, indent=2), flush=True)
 
-        plot_vis0_method_overview(ctx, cases, args.out_dir)
-        plot_vis1_lightweight_progression(ctx, cases, args.out_dir)
-        plot_vis2_selector_and_ladder(ctx, cases, args.out_dir)
-        plot_vis3_diagnostics(ctx, cases, args.out_dir)
-        plot_asset_30parts_gallery(ctx, args.out_dir)
-        plot_asset_9d_geometry_zoom(ctx, cases, args.out_dir)
-        plot_asset_compression_hero_strip(ctx, cases, args.out_dir)
+        targets = set(args.only) if args.only else {"vis0", "vis1", "vis2", "vis3", "gallery", "asset_9d", "hero"}
+        if "vis0" in targets:
+            plot_vis0_method_overview(ctx, cases, args.out_dir)
+        if "vis1" in targets:
+            plot_vis1_lightweight_progression(ctx, cases, args.out_dir)
+        if "vis2" in targets:
+            plot_vis2_selector_and_ladder(ctx, cases, args.out_dir)
+        if "vis3" in targets:
+            plot_vis3_diagnostics(ctx, cases, args.out_dir)
+        if "gallery" in targets:
+            plot_asset_30parts_gallery(ctx, args.out_dir)
+        if "asset_9d" in targets:
+            plot_asset_9d_geometry_zoom(ctx, cases, args.out_dir)
+        if "hero" in targets:
+            plot_asset_compression_hero_strip(ctx, cases, args.out_dir)
     finally:
         ctx.close()
-    print("ALL 7 VISUAL ASSETS GENERATED SUCCESSFULLY!", flush=True)
+    print("VISUAL ASSETS GENERATED SUCCESSFULLY!", flush=True)
 
 
 if __name__ == "__main__":

@@ -31,10 +31,18 @@ git checkout dev_lwz
 git pull --ff-only origin dev_lwz || git reset --hard origin/dev_lwz
 echo "HEAD: $(git rev-parse HEAD)"
 
-echo ">>> Generating all 7 qualitative figures & standalone visual assets..."
-"${PY}" -m me2503_gp.ext.make_qualitative_figs \
-  --ext-dir "${REPO}/results/ext" \
-  --out-dir "${AOSS_OUT}"
+echo ">>> Generating qualitative figures & standalone visual assets (ONLY=${ONLY_FIGS:-all})..."
+if [[ -n "${ONLY_FIGS:-}" ]]; then
+  # shellcheck disable=SC2086
+  "${PY}" -m me2503_gp.ext.make_qualitative_figs \
+    --ext-dir "${REPO}/results/ext" \
+    --out-dir "${AOSS_OUT}" \
+    --only ${ONLY_FIGS}
+else
+  "${PY}" -m me2503_gp.ext.make_qualitative_figs \
+    --ext-dir "${REPO}/results/ext" \
+    --out-dir "${AOSS_OUT}"
+fi
 
 echo "=== STAGE 4 VISUAL ASSETS RENDER COMPLETE $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
 ls -lh "${AOSS_OUT}" "${AOSS_OUT}/assets"
