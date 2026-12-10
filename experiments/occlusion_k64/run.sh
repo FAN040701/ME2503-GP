@@ -3,7 +3,7 @@ set -euo pipefail
 seed=${1:?expected a training seed}
 recipe=${2:?expected cell_noise or cell_noise_occlusion}
 case "$seed" in 17|42|73) ;; *) exit 2 ;; esac
-case "$recipe" in cell_noise|cell_noise_occlusion) ;; *) exit 2 ;; esac
+case "$recipe" in cell_noise|cell_noise_occlusion|cell_crop25_strong|cell_crop25_light|cell_crop50_light) ;; *) exit 2 ;; esac
 : "${ME2503_DATA_ROOT:?set the data directory}" "${ME2503_RUN_ROOT:?set the run directory}"
 cd "$(dirname "$0")/../.."
 py=${PYTHON:-python}

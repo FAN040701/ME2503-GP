@@ -4,6 +4,8 @@ We test whether hiding part of the observed surface during training improves rec
 
 ## Results
 
+The [frequency and severity follow-up](grid.md) covers five configurations, paired uncertainty intervals and two illustrated error cases.
+
 Crop training improved recognition in the two lowest visibility bins in all three seeds. When less than half of the object was visible, accuracy rose by 5.12 percentage points (95% paired scene-bootstrap interval +0.98 to +8.51). The largest gain occurred at 50–75% visibility. For nearly complete views, accuracy fell by 3.32 points in the three-seed average.
 
 | Test observations | Count | Matched control | Crop training | Change (pp) | Scene 95% interval (pp) |

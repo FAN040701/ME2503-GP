@@ -4,12 +4,21 @@ import math
 import torch
 
 
-def visible_mask(pool, generator):
+# (probability of cropping a view, minimum and maximum removed fractions)
+CROP_RECIPES = {
+    "cell_noise_occlusion": (0.50, 0.25, 0.55),
+    "cell_crop25_strong": (0.25, 0.25, 0.55),
+    "cell_crop25_light": (0.25, 0.10, 0.30),
+    "cell_crop50_light": (0.50, 0.10, 0.30),
+}
+
+
+def visible_mask(pool, generator, minimum=0.25, maximum=0.55):
     # X and Y are the camera's lateral axes. Crop before applying 3D rotation.
     theta = torch.rand(len(pool), device=pool.device, generator=generator) * (2 * math.pi)
     axes = torch.stack((theta.cos(), theta.sin()), dim=1)
     projection = (pool[..., :2] * axes[:, None]).sum(-1)
-    fraction = 0.25 + 0.30 * torch.rand(len(pool), device=pool.device, generator=generator)
+    fraction = minimum + (maximum - minimum) * torch.rand(len(pool), device=pool.device, generator=generator)
     drop = (fraction * pool.shape[1]).long()
     ranks = projection.argsort(dim=1, stable=True).argsort(dim=1)
     return ranks >= drop[:, None]
@@ -33,10 +42,10 @@ def sample_visible_cells(pool, visible, budget, generator):
 
 
 @torch.no_grad()
-def apply_occlusion(pool, original, generator):
-    selected = torch.rand(len(pool), device=pool.device, generator=generator) < 0.5
+def apply_occlusion(pool, original, generator, probability=0.50, minimum=0.25, maximum=0.55):
+    selected = torch.rand(len(pool), device=pool.device, generator=generator) < probability
     subset = pool[selected]
     if len(subset):
-        mask = visible_mask(subset, generator)
+        mask = visible_mask(subset, generator, minimum, maximum)
         original[selected] = sample_visible_cells(subset, mask, original.shape[1], generator)
     return original

@@ -31,6 +31,24 @@ def scene_interval(diff, labels, scene_index, weights, macro):
     return (100 * np.quantile(deltas, [0.025, 0.975])).tolist()
 
 
+def verified_run(recipe, seed, labels):
+    folder = HERE / "results" / recipe / f"seed{seed}"
+    run = json.loads((folder / "summary.json").read_text())
+    assert (run["model"], run["budget"], run["recipe"], run["seed"], run["epochs"],
+            run["batch_size"], run["status"]) == ("tri_ppf_local", 64, recipe, seed, 240, 128, "complete")
+    history = [json.loads(s) for s in (folder / "history.jsonl").read_text().splitlines()]
+    assert [r["epoch"] for r in history] == list(range(1, 241))
+    data = np.load(folder / "test.npz")
+    np.testing.assert_array_equal(data["labels"], labels)
+    assert data["predictions"].shape == labels.shape
+    hit = (data["predictions"] == labels).astype(float)
+    result = scores(hit, labels)
+    checked = json.loads((folder / "test.json").read_text())
+    np.testing.assert_allclose(result["macro_pct"], checked["macro_accuracy"] * 100)
+    result["val_macro_pct"] = 100 * json.loads((folder / "val.json").read_text())["macro_accuracy"]
+    return hit, result, run
+
+
 def main():
     meta = np.load(HERE / "results/test_instances.npz")
     published = np.load(REPO / "results/test_predictions.npz")
@@ -45,21 +63,8 @@ def main():
         hits[recipe] = []
         per_seed[recipe] = {}
         for seed in SEEDS:
-            folder = HERE / "results" / recipe / f"seed{seed}"
-            run = json.loads((folder / "summary.json").read_text())
-            assert (run["model"], run["budget"], run["recipe"], run["seed"], run["epochs"],
-                    run["batch_size"], run["status"]) == ("tri_ppf_local", 64, recipe, seed, 240, 128, "complete")
+            hit, result, run = verified_run(recipe, seed, labels)
             runtimes.add((run["gpu"], run["torch"]))
-            history = [json.loads(s) for s in (folder / "history.jsonl").read_text().splitlines()]
-            assert [r["epoch"] for r in history] == list(range(1, 241))
-            data = np.load(folder / "test.npz")
-            np.testing.assert_array_equal(data["labels"], labels)
-            assert data["predictions"].shape == labels.shape
-            hit = (data["predictions"] == labels).astype(float)
-            result = scores(hit, labels)
-            checked = json.loads((folder / "test.json").read_text())
-            np.testing.assert_allclose(result["macro_pct"], checked["macro_accuracy"] * 100)
-            result["val_macro_pct"] = 100 * json.loads((folder / "val.json").read_text())["macro_accuracy"]
             per_seed[recipe][seed] = result
             hits[recipe].append(hit)
     assert len(runtimes) == 1
