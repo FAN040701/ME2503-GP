@@ -1,0 +1,32 @@
+{
+  "model": "tri_ppf_large_local",
+  "input_mode": "metric_xyz",
+  "selector": "cc_fps",
+  "budget": 64,
+  "seed": 42,
+  "epochs": 240,
+  "batch_size": 128,
+  "recipe": "cell_noise",
+  "device": "cuda:0",
+  "task": "T-LESS 30-part TSG-3D extension",
+  "parameters": 247550,
+  "torch": "2.7.1+cu128",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "code_sha256_at_start": {
+    "__init__.py": "af4d5b15d772e1d6cfa722624f1ec7aedb94a0c7922e35713c50a569787bd4de",
+    "benchmark_cost.py": "fd9270715c7d6f51b5c8ef929210c25ef07d5fae38c4e72d4798825f7c9a22b8",
+    "build_oral_pptx_figures.py": "d50321ab9c1fdeffabb47df4020b0c4cc3e82a4f1f6ae4b6ef57641ba075ff08",
+    "cges.py": "64f72c0c2e131eb4942fb4bbfae8f8a910810abbfa2a741ae5d66c14b4416252",
+    "download_mirror.py": "3f65ec0a791a9cf00ed0d6570af390279cb39cca9318d4290170a7422ceed906",
+    "eval_stats.py": "cc5b6615c21c21bf4b4243f4c671c84c2e546bfe2848e82d6674cc5ad2b7f829",
+    "geometric_audit.py": "068e008fb6dcb3dd4356a40a724abada091e9458c46e5aeaf9ac1613f38c5b81",
+    "make_oral_quant_figs.py": "56ddd1414a1c88efd64de56226a9f8e23c732ef958d657b803c6f3c3e830d046",
+    "make_qualitative_figs.py": "03189dd9ce3095cf55079dd752462e9bb8e724193be34f0131e683748215f748",
+    "make_report_figs.py": "f9862144c1b215f7bb1e6f10be2af5bedcebe4d63ba51cc61e5551452b1ecfae",
+    "prepare_ext.py": "dd001351c10b8eb5d2f1f04fbc16ea1de437866386b205c303880ffd1a065104",
+    "run_ext_4gpu.py": "df5ad431fc9a405e709b396a0486f23b075539736b506dc03eda29b9cd535984",
+    "selectors.py": "f753dd10194d4fc261f9d1c5dc28e2671962885438d1e8f33e1f9c5a77635de9",
+    "stress_tests.py": "04ae01bb41057ef662bea8edc13556ea76141b14d988284afc1ef90f3ee89bd5",
+    "train_ext.py": "0d9caeb724c180d6dd97f1e91701052875f8624a27cf02d9a7f89a4ddc1aef84"
+  }
+}
