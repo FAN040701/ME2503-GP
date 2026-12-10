@@ -1,0 +1,30 @@
+{
+  "demo1_geometry_detective_backup.mp4": {
+    "duration": "00:00:35.00",
+    "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 816 kb/s, 60 fps, 60 tbr, 15360 tbn (default)",
+    "decoded_all_frames": true,
+    "faststart": true,
+    "bytes": 3596967
+  },
+  "demo2_tless_inspector_backup.mp4": {
+    "duration": "00:01:15.00",
+    "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 1600x900 [SAR 1:1 DAR 16:9], 574 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+    "decoded_all_frames": true,
+    "faststart": true,
+    "bytes": 5416492
+  },
+  "demo3a_compression_64x.mp4": {
+    "duration": "00:00:16.00",
+    "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 1600x900 [SAR 1:1 DAR 16:9], 1132 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+    "decoded_all_frames": true,
+    "faststart": true,
+    "bytes": 2271755
+  },
+  "demo3b_cges_disambiguation.mp4": {
+    "duration": "00:00:16.00",
+    "stream": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 1600x900 [SAR 1:1 DAR 16:9], 405 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+    "decoded_all_frames": true,
+    "faststart": true,
+    "bytes": 817534
+  }
+}

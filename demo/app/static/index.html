@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TSG-3D · Live T-LESS Inspector</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><path d="M7 29L17 7L32 24Z" fill="none" stroke="#0D9488" stroke-width="2"/><g fill="#0D9488"><circle cx="7" cy="29" r="4"/><circle cx="17" cy="7" r="4"/><circle cx="32" cy="24" r="4"/></g></svg><div><b>TSG-3D</b><span>LIVE T-LESS INSPECTOR</span></div></div><nav aria-label="Demo modes"><button data-mode="A" class="active"><i>1</i> Rotation</button><button data-mode="B"><i>2</i> Noise</button><button data-mode="C"><i>3</i> Outlier trap</button><button data-mode="D1"><i>4</i> Evidence</button></nav><div class="top-actions"><span id="device" class="pill">Loading model…</span><button id="videos">Videos</button><button id="fullscreen" title="Fullscreen">⛶</button></div></header>
+<main>
+<div class="intro"><div><div class="eyebrow" id="chapter">01 / COMPACT GEOMETRY</div><h1 id="heading">How much geometry is enough?</h1><p id="subtitle">64 observed points. Physical scale. Nine rotation-invariant edge features.</p></div><button class="primary" id="story">▶ Play 75s story</button></div>
+<div id="warning" hidden></div>
+<div class="workspace">
+<section class="visual-column">
+<div class="view-container" id="view-container"><div class="view" id="view1"><div class="view-label" id="view-label1">64 selected points</div><div class="canvas-host" id="canvas1"></div></div><div class="view" id="view2" hidden><div class="view-label" id="view-label2">512 selected points</div><div class="canvas-host" id="canvas2"></div></div><div class="view-footer"><div class="legend" id="legend"><span><i class="dot teal"></i>Observed points</span><span><i class="dot steel"></i>Raw depth</span></div><button id="reset-camera">Reset view <kbd>R</kbd></button></div><span class="view-hint">Drag to orbit · Scroll to zoom</span></div>
+<div class="controls" id="controls"></div>
+<div class="takeaway" id="takeaway"><span>THE QUESTION</span><strong>Can sparse geometry preserve recognition?</strong></div>
+</section>
+<aside>
+<div class="instance card"><img id="rgb" alt="Actual T-LESS RGB image with visible-instance mask contour"><div><span class="eyebrow">REAL TEST INSTANCE</span><h2 id="instance-title">Loading…</h2><div id="visibility"></div><div class="muted small" id="provenance"></div></div></div>
+<div class="card case-control"><label for="case">Selected case</label><select id="case"></select></div>
+<div id="readout"></div>
+<div class="card prediction" id="prediction"><div class="section-label"><span id="prediction-caption">LIVE PYTORCH · SEED 42</span><span id="latency"></span></div><div class="prediction-line"><strong id="pred-id">—</strong><span class="verdict" id="verdict">Starting</span></div><div id="top3"></div></div>
+<div id="context"></div>
+</aside>
+</div>
+<footer><span><b>ME2503</b> · Geometry-aware sparse point recognition</span><span id="status" role="status" aria-live="polite">Preparing local assets</span><span><kbd>1–4</kbd> Mode &nbsp; <kbd>Space</kbd> Next step &nbsp; <kbd>R</kbd> Camera</span></footer>
+</main>
+<dialog id="video-dialog"><div class="dialog-head"><div><span class="eyebrow">OFFLINE PRESENTATION KIT</span><h2>Backup videos</h2></div><button id="close-videos">Close ✕</button></div><div id="video-links"></div><video id="video-player" controls playsinline></video><p>H.264 · Silent · Local files. Press Esc to return to live inference.</p></dialog>
+<div id="error" hidden role="alert"></div>
+<script type="module" src="/static/main.js"></script>
+</body></html>

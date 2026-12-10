@@ -1,0 +1,11 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "seconds": 35,
+  "frames": 2100,
+  "source": "Rendered actual UI frames; PyTorch inference at each interactive step",
+  "bytes": 3596967,
+  "pixel_format": "yuv420p",
+  "range": "limited"
+}

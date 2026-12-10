@@ -1,0 +1,65 @@
+{
+  "errors": [],
+  "external": [],
+  "checks": [
+    {
+      "mode": "A",
+      "scrollHeight": 1080,
+      "viewport": 1080,
+      "pred": 25,
+      "visibleError": false
+    },
+    {
+      "mode": "B",
+      "scrollHeight": 1080,
+      "viewport": 1080,
+      "pred": 29,
+      "visibleError": false
+    },
+    {
+      "mode": "C",
+      "scrollHeight": 1080,
+      "viewport": 1080,
+      "pred": 29,
+      "visibleError": false
+    },
+    {
+      "mode": "D1",
+      "scrollHeight": 1080,
+      "viewport": 1080,
+      "pred": 1,
+      "visibleError": false
+    },
+    {
+      "mode": "D2",
+      "scrollHeight": 1080,
+      "viewport": 1080,
+      "pred": 13,
+      "visibleError": false
+    },
+    {
+      "keyboard": "Space rotation",
+      "changed": true
+    },
+    {
+      "key": "2",
+      "mode": "B"
+    },
+    {
+      "key": "3",
+      "mode": "C"
+    },
+    {
+      "key": "4",
+      "mode": "D1"
+    },
+    {
+      "keyboard": "CGES step",
+      "k": 1
+    },
+    {
+      "videosDialog": true
+    }
+  ],
+  "offlineMethod": "All non-local requests blocked by browser routing"
+}
