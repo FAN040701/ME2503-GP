@@ -1,0 +1,641 @@
+{
+  "schema_version": 1,
+  "seed": 42,
+  "coordinate_units": "mm",
+  "model_input_units": "100mm",
+  "cad_distance_method": "Exact point-to-triangle on original CAD; ground-truth pose conditioned",
+  "bundle_sha256": "fd7504a2108e7cd5e69f4bb52c19bcc10392c449c9177163900ead128e0fc7f0",
+  "bundle_bytes": 2157285,
+  "source_commit": "0395a18b279a8bfc97859757765f66b59b7c6261",
+  "seed_order": [
+    17,
+    42,
+    73
+  ],
+  "cases": [
+    {
+      "kind": "test",
+      "sequence": 7,
+      "image_id": 21,
+      "instance": 7,
+      "label": 17,
+      "valid_depth_points": 11883,
+      "valid_depth_before_filter": 11883,
+      "removed_depth_outliers": 0,
+      "visibility": 0.9976149914821124,
+      "capture_group": 0,
+      "elevation": 75,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        75.1380737805739,
+        67.79002003185451,
+        755.7133480608463
+      ],
+      "split": "test",
+      "test_index": 1268,
+      "obj_id": 18,
+      "scene_id": 7,
+      "inst_id": 7,
+      "visib_frac": 0.9976149797439575,
+      "case_id": "case_compress_obj18",
+      "sister_id": 19,
+      "precomputed_preds": {
+        "no_crop": [
+          18,
+          18,
+          18
+        ],
+        "crop25_light": [
+          18,
+          18,
+          18
+        ],
+        "crop50_strong": [
+          18,
+          18,
+          18
+        ],
+        "published_clean": [
+          18,
+          18,
+          18
+        ],
+        "xyz64": [
+          17,
+          17,
+          17
+        ]
+      },
+      "measured_seed42": {
+        "clean": 18,
+        "raw": 8,
+        "sor": 18
+      },
+      "raw_selected_removed": 5,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 28.553905487060547,
+        "grad8_max_sister": 16.794517517089844,
+        "cges4_max_compatible": [],
+        "cges4_remaining_competitors": 0
+      }
+    },
+    {
+      "kind": "test",
+      "sequence": 15,
+      "image_id": 77,
+      "instance": 0,
+      "label": 24,
+      "valid_depth_points": 12440,
+      "valid_depth_before_filter": 12440,
+      "removed_depth_outliers": 0,
+      "visibility": 0.9967948717948718,
+      "capture_group": 1,
+      "elevation": 65,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        -25.592338902995834,
+        -9.238499856277485,
+        711.1107034087181
+      ],
+      "split": "test",
+      "test_index": 3994,
+      "obj_id": 25,
+      "scene_id": 15,
+      "inst_id": 0,
+      "visib_frac": 0.9967948794364929,
+      "case_id": "case_compress_obj25",
+      "sister_id": 26,
+      "precomputed_preds": {
+        "no_crop": [
+          25,
+          25,
+          25
+        ],
+        "crop25_light": [
+          25,
+          25,
+          25
+        ],
+        "crop50_strong": [
+          25,
+          25,
+          25
+        ],
+        "published_clean": [
+          25,
+          25,
+          25
+        ],
+        "xyz64": [
+          25,
+          26,
+          26
+        ]
+      },
+      "measured_seed42": {
+        "clean": 25,
+        "raw": 25,
+        "sor": 25
+      },
+      "raw_selected_removed": 11,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 4.902036190032959,
+        "grad8_max_sister": 6.48445987701416,
+        "cges4_max_compatible": [],
+        "cges4_remaining_competitors": 0
+      }
+    },
+    {
+      "kind": "test",
+      "sequence": 1,
+      "image_id": 157,
+      "instance": 2,
+      "label": 28,
+      "valid_depth_points": 15301,
+      "valid_depth_before_filter": 15301,
+      "removed_depth_outliers": 0,
+      "visibility": 1.0,
+      "capture_group": 2,
+      "elevation": 55,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        53.012652152217925,
+        1.1447990949091036,
+        709.922964155674
+      ],
+      "split": "test",
+      "test_index": 54,
+      "obj_id": 29,
+      "scene_id": 1,
+      "inst_id": 2,
+      "visib_frac": 1.0,
+      "case_id": "case_compress_obj29",
+      "sister_id": 30,
+      "precomputed_preds": {
+        "no_crop": [
+          29,
+          29,
+          29
+        ],
+        "crop25_light": [
+          29,
+          29,
+          29
+        ],
+        "crop50_strong": [
+          29,
+          29,
+          29
+        ],
+        "published_clean": [
+          29,
+          29,
+          29
+        ],
+        "xyz64": [
+          29,
+          29,
+          29
+        ]
+      },
+      "measured_seed42": {
+        "clean": 29,
+        "raw": 29,
+        "sor": 29
+      },
+      "raw_selected_removed": 1,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 25.907197952270508,
+        "grad8_max_sister": 25.976770401000977,
+        "cges4_max_compatible": [
+          29
+        ],
+        "cges4_remaining_competitors": 0
+      }
+    },
+    {
+      "kind": "test",
+      "sequence": 14,
+      "image_id": 132,
+      "instance": 2,
+      "label": 21,
+      "valid_depth_points": 2691,
+      "valid_depth_before_filter": 2691,
+      "removed_depth_outliers": 0,
+      "visibility": 0.3408447637709558,
+      "capture_group": 1,
+      "elevation": 65,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        98.55603705346584,
+        50.300319858361036,
+        739.5811732411385
+      ],
+      "split": "test",
+      "test_index": 3703,
+      "obj_id": 22,
+      "scene_id": 14,
+      "inst_id": 2,
+      "visib_frac": 0.3408447504043579,
+      "case_id": "case_occl_obj22",
+      "sister_id": 21,
+      "precomputed_preds": {
+        "no_crop": [
+          22,
+          14,
+          20
+        ],
+        "crop25_light": [
+          10,
+          22,
+          10
+        ],
+        "crop50_strong": [
+          6,
+          6,
+          6
+        ],
+        "published_clean": [
+          14,
+          14,
+          20
+        ],
+        "xyz64": [
+          14,
+          10,
+          14
+        ]
+      },
+      "measured_seed42": {
+        "clean": 14,
+        "raw": 10,
+        "sor": 14
+      },
+      "raw_selected_removed": 8,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 14.257049560546875,
+        "grad8_max_sister": 1.678366780281067,
+        "cges4_max_compatible": [],
+        "cges4_remaining_competitors": 0
+      }
+    },
+    {
+      "kind": "test",
+      "sequence": 10,
+      "image_id": 496,
+      "instance": 5,
+      "label": 23,
+      "valid_depth_points": 4024,
+      "valid_depth_before_filter": 4024,
+      "removed_depth_outliers": 0,
+      "visibility": 0.7094443488732152,
+      "capture_group": 6,
+      "elevation": 15,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        99.10368842631578,
+        -23.467105587711558,
+        769.5298409759998
+      ],
+      "split": "test",
+      "test_index": 2756,
+      "obj_id": 24,
+      "scene_id": 10,
+      "inst_id": 5,
+      "visib_frac": 0.7094443440437317,
+      "case_id": "case_occl_recover_obj24",
+      "sister_id": 25,
+      "precomputed_preds": {
+        "no_crop": [
+          13,
+          13,
+          13
+        ],
+        "crop25_light": [
+          24,
+          24,
+          24
+        ],
+        "crop50_strong": [
+          24,
+          24,
+          24
+        ],
+        "published_clean": [
+          13,
+          13,
+          13
+        ],
+        "xyz64": [
+          15,
+          15,
+          15
+        ]
+      },
+      "measured_seed42": {
+        "clean": 13,
+        "raw": 13,
+        "sor": 13
+      },
+      "raw_selected_removed": 11,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 9.850573539733887,
+        "grad8_max_sister": 10.676138877868652,
+        "cges4_max_compatible": [],
+        "cges4_remaining_competitors": 0
+      }
+    },
+    {
+      "kind": "test",
+      "sequence": 7,
+      "image_id": 277,
+      "instance": 0,
+      "label": 0,
+      "valid_depth_points": 2772,
+      "valid_depth_before_filter": 2772,
+      "removed_depth_outliers": 0,
+      "visibility": 0.9716088328075709,
+      "capture_group": 3,
+      "elevation": 45,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        87.22533158957958,
+        -37.457195185590535,
+        769.8132466971874
+      ],
+      "split": "test",
+      "test_index": 1445,
+      "obj_id": 1,
+      "scene_id": 7,
+      "inst_id": 0,
+      "visib_frac": 0.9716088175773621,
+      "case_id": "case_occl_tradeoff_obj01",
+      "sister_id": 2,
+      "precomputed_preds": {
+        "no_crop": [
+          1,
+          1,
+          1
+        ],
+        "crop25_light": [
+          1,
+          2,
+          1
+        ],
+        "crop50_strong": [
+          2,
+          2,
+          2
+        ],
+        "published_clean": [
+          1,
+          1,
+          1
+        ],
+        "xyz64": [
+          1,
+          1,
+          1
+        ]
+      },
+      "measured_seed42": {
+        "clean": 1,
+        "raw": 2,
+        "sor": 2
+      },
+      "raw_selected_removed": 9,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 4.15777063369751,
+        "grad8_max_sister": 3.397202968597412,
+        "cges4_max_compatible": [
+          1
+        ],
+        "cges4_remaining_competitors": 0
+      }
+    },
+    {
+      "kind": "test",
+      "sequence": 7,
+      "image_id": 458,
+      "instance": 0,
+      "label": 0,
+      "valid_depth_points": 2997,
+      "valid_depth_before_filter": 2997,
+      "removed_depth_outliers": 0,
+      "visibility": 1.0,
+      "capture_group": 6,
+      "elevation": 15,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        -101.42436535656452,
+        -50.776238285936415,
+        763.5444041192532
+      ],
+      "split": "test",
+      "test_index": 1601,
+      "obj_id": 1,
+      "scene_id": 7,
+      "inst_id": 0,
+      "visib_frac": 1.0,
+      "case_id": "case_paradox_obj01",
+      "sister_id": 2,
+      "precomputed_preds": {
+        "no_crop": [
+          1,
+          1,
+          1
+        ],
+        "crop25_light": [
+          1,
+          1,
+          1
+        ],
+        "crop50_strong": [
+          1,
+          1,
+          1
+        ],
+        "published_clean": [
+          1,
+          1,
+          1
+        ],
+        "xyz64": [
+          1,
+          1,
+          1
+        ]
+      },
+      "measured_seed42": {
+        "clean": 1,
+        "raw": 1,
+        "sor": 1
+      },
+      "raw_selected_removed": 9,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 3.340074300765991,
+        "grad8_max_sister": 2.5000689029693604,
+        "cges4_max_compatible": [
+          1
+        ],
+        "cges4_remaining_competitors": 0
+      }
+    },
+    {
+      "kind": "test",
+      "sequence": 4,
+      "image_id": 292,
+      "instance": 2,
+      "label": 25,
+      "valid_depth_points": 11719,
+      "valid_depth_before_filter": 11719,
+      "removed_depth_outliers": 0,
+      "visibility": 0.9991639495025499,
+      "capture_group": 4,
+      "elevation": 35,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        -37.319936433017574,
+        -107.16370252147317,
+        770.1232090592384
+      ],
+      "split": "test",
+      "test_index": 694,
+      "obj_id": 26,
+      "scene_id": 4,
+      "inst_id": 2,
+      "visib_frac": 0.9991639256477356,
+      "case_id": "case_paradox_obj26",
+      "sister_id": 25,
+      "precomputed_preds": {
+        "no_crop": [
+          26,
+          26,
+          26
+        ],
+        "crop25_light": [
+          26,
+          26,
+          26
+        ],
+        "crop50_strong": [
+          26,
+          26,
+          26
+        ],
+        "published_clean": [
+          26,
+          26,
+          26
+        ],
+        "xyz64": [
+          26,
+          26,
+          26
+        ]
+      },
+      "measured_seed42": {
+        "clean": 26,
+        "raw": 26,
+        "sor": 26
+      },
+      "raw_selected_removed": 12,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 3.69923996925354,
+        "grad8_max_sister": 2.7152180671691895,
+        "cges4_max_compatible": [
+          26
+        ],
+        "cges4_remaining_competitors": 0
+      }
+    },
+    {
+      "kind": "test",
+      "sequence": 15,
+      "image_id": 18,
+      "instance": 1,
+      "label": 25,
+      "valid_depth_points": 10915,
+      "valid_depth_before_filter": 10915,
+      "removed_depth_outliers": 0,
+      "visibility": 0.9643464873186938,
+      "capture_group": 0,
+      "elevation": 75,
+      "capture_mode": 0,
+      "source_points": 2048,
+      "centroid_mm": [
+        -49.83593146526255,
+        -87.61475338041782,
+        734.0363439619541
+      ],
+      "split": "test",
+      "test_index": 3959,
+      "obj_id": 26,
+      "scene_id": 15,
+      "inst_id": 1,
+      "visib_frac": 0.9643464684486389,
+      "case_id": "case_trap_obj26",
+      "sister_id": 25,
+      "precomputed_preds": {
+        "no_crop": [
+          26,
+          26,
+          25
+        ],
+        "crop25_light": [
+          26,
+          26,
+          26
+        ],
+        "crop50_strong": [
+          26,
+          26,
+          26
+        ],
+        "published_clean": [
+          26,
+          26,
+          25
+        ],
+        "xyz64": [
+          26,
+          26,
+          26
+        ]
+      },
+      "measured_seed42": {
+        "clean": 26,
+        "raw": 29,
+        "sor": 26
+      },
+      "raw_selected_removed": 22,
+      "exact_surface_audit": {
+        "coverage_q95_sister": 4.533666610717773,
+        "grad8_max_sister": 4.9248433113098145,
+        "cges4_max_compatible": [
+          26
+        ],
+        "cges4_remaining_competitors": 0
+      }
+    }
+  ],
+  "benchmarks": {
+    "no_crop": 76.88939066,
+    "crop25_light": 79.44,
+    "crop50_strong": 78.92331474,
+    "recognition_macro": 76.991533,
+    "cges64_macro": 8.03,
+    "cges4_unique_pct": 88.65,
+    "cpu_preprocess_ms": 13.2436,
+    "h100_b1_inference_ms": 1.72,
+    "h100_b64_ms_per_instance": 0.0327
+  }
+}

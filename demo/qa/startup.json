@@ -1,0 +1,6 @@
+{
+  "fresh_process_ready_seconds": 1.63419030001387,
+  "device": "cpu",
+  "torch": "2.7.1+cpu",
+  "measurement": "process start to ready metadata; OS file cache may be warm"
+}
