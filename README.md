@@ -41,6 +41,10 @@ Three complementary comparisons explain the gain:
 
 For the 64-point compact geometry model, a fixed random 3D rotation of each retained test point cloud preserves **100% of predictions** across all three seeds.
 
+## Supplementary ModelNet40 controls
+
+The [depth and point coverage experiments](experiments/modelnet40_depth_coverage/) vary the depth channel and point placement at a fixed 256-point budget, with results and a reproduction bundle.
+
 ## Quick start
 
 ```bash
