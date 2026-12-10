@@ -10,11 +10,12 @@ from me2503_gp.checkpoints import atomic_save,save_state,restore_state
 from me2503_gp.models import build_model,MODELS
 from me2503_gp.config import ROOT,OUT,LOG,run_dir
 from me2503_gp.coverage import make_cells,sample_cells
+from me2503_gp.occlusion import CROP_RECIPES, apply_occlusion
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--model',choices=MODELS,required=True);p.add_argument('--method',choices=['cc_fps'],default='cc_fps')
     p.add_argument('--budget',type=int,default=64);p.add_argument('--seed',type=int,default=17);p.add_argument('--epochs',type=int,default=240)
-    p.add_argument('--device',default='cuda:0');p.add_argument('--batch-size',type=int,default=128);p.add_argument('--recipe',choices=['noise','cell_noise'],default='cell_noise');args=p.parse_args()
+    p.add_argument('--device',default='cuda:0');p.add_argument('--batch-size',type=int,default=128);p.add_argument('--recipe',choices=['noise','cell_noise',*CROP_RECIPES],default='cell_noise');args=p.parse_args()
     out=run_dir(args.model,args.method,args.budget,args.seed,args.recipe)
     torch.set_num_threads(4);torch.manual_seed(args.seed);torch.cuda.manual_seed_all(args.seed);device=torch.device(args.device)
     if device.type!='cuda':raise ValueError('Training uses CUDA BF16; use predict for CPU inference')
@@ -33,8 +34,11 @@ def main():
     code={str(q.name):hashlib.sha256(q.read_bytes()).hexdigest() for q in Path(__file__).parent.glob('*.py')}
     run={**vars(args),'task':'T-LESS 30-part classification','parameters':sum(p.numel() for p in model.parameters()),'selected_centroid':True,
          'checkpoint_selection':'validation macro accuracy','optimizer':'AdamW lr0.0015 wd1e-4 cosine 1e-5',
-         'augmentation':{'standard':'SO3 + 0.2mm isotropic jitter','noise':'SO3 + Uniform(0,1)mm isotropic jitter','resample':'random K of 512 SORFPS, SO3 + 0.2mm jitter','resample_noise':'random K of 512 SORFPS, SO3 + Uniform(0,1)mm jitter','partial':'random K of 512 SORFPS after random-plane 0-35% crop (50% probability), SO3 + Uniform(0,1)mm jitter','paired_ce':'two independent K-of-512 subsets, SO3 + 0.2mm jitter; CE only','paired_consistency':'same paired views as paired_ce; CE + symmetric stopped-target KL(T=2), weight0.5','cell':'one random observed point per SORFPS Voronoi cell (512 candidate pool), SO3 + 0.2mm jitter','cell_noise':'coverage-cell random representative, SO3 + Uniform(0,1)mm jitter','cell_pair_ce':'two coverage-cell views + Uniform(0,1)mm jitter; CE only','cell_consistency':'same views as cell_pair_ce; CE + symmetric stopped-target KL(T=2), weight0.5'}[args.recipe],
+         'augmentation':'coverage-cell sampling with camera-plane crops, SO3 + Uniform(0,1)mm jitter' if args.recipe in CROP_RECIPES else {'standard':'SO3 + 0.2mm isotropic jitter','noise':'SO3 + Uniform(0,1)mm isotropic jitter','resample':'random K of 512 SORFPS, SO3 + 0.2mm jitter','resample_noise':'random K of 512 SORFPS, SO3 + Uniform(0,1)mm jitter','partial':'random K of 512 SORFPS after random-plane 0-35% crop (50% probability), SO3 + Uniform(0,1)mm jitter','paired_ce':'two independent K-of-512 subsets, SO3 + 0.2mm jitter; CE only','paired_consistency':'same paired views as paired_ce; CE + symmetric stopped-target KL(T=2), weight0.5','cell':'one random observed point per SORFPS Voronoi cell (512 candidate pool), SO3 + 0.2mm jitter','cell_noise':'coverage-cell random representative, SO3 + Uniform(0,1)mm jitter','cell_pair_ce':'two coverage-cell views + Uniform(0,1)mm jitter; CE only','cell_consistency':'same views as cell_pair_ce; CE + symmetric stopped-target KL(T=2), weight0.5'}[args.recipe],
          'torch':str(torch.__version__),'gpu':torch.cuda.get_device_name(device),'code_sha256_at_start':code}
+    if args.recipe in CROP_RECIPES:
+        probability, minimum, maximum = CROP_RECIPES[args.recipe]
+        run['crop'] = dict(probability=probability, minimum=minimum, maximum=maximum)
     (out/'run.json').write_text(json.dumps(run,indent=2));print(json.dumps(run),flush=True)
     first,best,best_epoch,elapsed=restore_state(out,model,opt,sched,device)
     if best is None:best=-1
@@ -43,12 +47,14 @@ def main():
     # minibatch order/rotations/jitter despite different parameter counts.
     for epoch in range(first,args.epochs):
         g=torch.Generator(device=device);g.manual_seed(args.seed*100000+epoch)
+        if args.recipe in CROP_RECIPES:
+            crop_rng = torch.Generator(device=device).manual_seed(1000000000 + args.seed*100000 + epoch)
         t=time.monotonic();model.train();loss_sum=correct=seen=0
         for ids in torch.randperm(len(y),device=device,generator=g).split(args.batch_size):
             if len(ids)<2:continue
             q=torch.randn((len(ids),4),device=device,generator=g);q=q/q.norm(dim=1,keepdim=True);w,a,b,c=q.unbind(1)
             rot=torch.stack((1-2*(b*b+c*c),2*(a*b-c*w),2*(a*c+b*w),2*(a*b+c*w),1-2*(a*a+c*c),2*(b*c-a*w),2*(a*c-b*w),2*(b*c+a*w),1-2*(a*a+b*b)),1).reshape(-1,3,3)
-            sigma=torch.rand((len(ids),1,1),device=device,generator=g)*.01 if args.recipe in ['noise','resample_noise','partial','cell_noise','cell_pair_ce','cell_consistency'] else .002
+            sigma=torch.rand((len(ids),1,1),device=device,generator=g)*.01 if args.recipe in ['noise','resample_noise','partial','cell_noise',*CROP_RECIPES,'cell_pair_ce','cell_consistency'] else .002
             paired=args.recipe in ['paired_ce','paired_consistency','cell_pair_ce','cell_consistency']
             if dynamic:
                 sx=source[ids];rank=torch.rand(sx.shape[:2],device=device,generator=g)
@@ -59,6 +65,8 @@ def main():
                     cut=projected.sort(1).values.gather(1,drop[:,None]);rank=rank.masked_fill(projected<cut,2)
                 chosen=rank.topk(args.budget,dim=1,largest=False).indices
                 if args.recipe.startswith('cell'):chosen=sample_cells(cell_order,cell_count,cell_start,ids,g)
+                if args.recipe in CROP_RECIPES:
+                    chosen = apply_occlusion(sx, chosen, crop_rng, *CROP_RECIPES[args.recipe])
                 xx=sx[torch.arange(len(ids),device=device)[:,None],chosen]
                 if paired:
                     rank2=torch.rand(sx.shape[:2],device=device,generator=g);chosen2=rank2.topk(args.budget,dim=1,largest=False).indices
