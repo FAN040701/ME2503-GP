@@ -52,6 +52,8 @@ All rows use identical single-view RGB-D observations and 3 training seeds (`17,
 - **Normal-SNR Collapse (`results/ext/stage2/ext5_full/ext5_stress_tests.csv`)**: Under isotropic Gaussian noise $\sigma = 2\text{ mm}$, `tri_ppf_local (K=64)` retains **65.44 ± 0.48%**, outperforming `tri_ppf_local (K=512, k_n=12)` (**47.32 ± 3.33%**) by **+18.12 pp**.
 - **Real BOP Visibility Stratification (`tri_ppf_local K=64`)**: Instance OA drops monotonically from **90.37%** (`visib ≥ 0.90`, `n = 3,999`) → **72.89%** (`0.75–0.90`, `n = 964`) → **47.51%** (`0.50–0.75`, `n = 882`) → **15.97%** (`visib < 0.50`, `n = 553`).
 
+The [64-point occlusion-training experiment](../experiments/occlusion_k64/README.md) compares training-time half-plane crops against a matched three-seed control on the same real visibility bins.
+
 ## 6. 30-CAD Physical Disambiguation Audit & Submodular CGES (`results/ext/stage1/ext6_audit/`)
 
 Auditing all 6,398 real test instances against all 30 T-LESS CAD models at tolerance $\tau = 5.0\text{ mm}$ (ground-truth self-fit median `1.897 mm`):
